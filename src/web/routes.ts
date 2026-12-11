@@ -1,6 +1,5 @@
-import { Hono } from "hono";
+import { Hono, type HonoRequest } from "hono";
 import { getCookie } from "hono/cookie";
-import type { SearchParams } from "../db/repo";
 import { getFilterRules, searchBids } from "../db/repo";
 import type { Env } from "../types";
 import { passwordFingerprint } from "./admin";
@@ -16,29 +15,17 @@ export function getKstToday(): string {
   return kst.toISOString().split("T")[0] ?? "";
 }
 
-interface SearchInput {
-  q: string;
-  dmnd: string;
-  from: string;
-  to: string;
-  page: number;
-  pageSize?: number;
-  includeClosed?: boolean;
-  today?: string;
-}
-
-function buildSearchParams(input: SearchInput): SearchParams {
-  const params: SearchParams = {
-    page: input.page,
+function parseSearchQuery(req: HonoRequest) {
+  const includeClosed = req.query("includeClosed");
+  return {
+    q: req.query("q") ?? "",
+    dmnd: req.query("dmnd") ?? "",
+    from: req.query("from") ?? "",
+    to: req.query("to") ?? "",
+    page: Math.max(1, Number(req.query("page") ?? "1")),
+    includeClosed: includeClosed === "1" || includeClosed === "true",
+    today: getKstToday(),
   };
-  if (input.q) params.q = input.q;
-  if (input.dmnd) params.dmnd = input.dmnd;
-  if (input.from) params.from = input.from;
-  if (input.to) params.to = input.to;
-  if (input.pageSize !== undefined) params.pageSize = input.pageSize;
-  if (input.includeClosed !== undefined) params.includeClosed = input.includeClosed;
-  if (input.today) params.today = input.today;
-  return params;
 }
 
 webRouter.get("/favicon.svg", () => {
@@ -53,17 +40,9 @@ webRouter.get("/favicon.svg", () => {
 webRouter.get("/favicon.ico", (c) => c.redirect("/favicon.svg", 308));
 
 webRouter.get("/", async (c) => {
-  const q = c.req.query("q") ?? "";
-  const dmnd = c.req.query("dmnd") ?? "";
-  const from = c.req.query("from") ?? "";
-  const to = c.req.query("to") ?? "";
-  const page = Math.max(1, Number(c.req.query("page") ?? "1"));
-  const includeClosed =
-    c.req.query("includeClosed") === "1" || c.req.query("includeClosed") === "true";
-  const today = getKstToday();
-
+  const query = parseSearchQuery(c.req);
   const [result, filterRules] = await Promise.all([
-    searchBids(c.env.DB, buildSearchParams({ q, dmnd, from, to, page, includeClosed, today })),
+    searchBids(c.env.DB, query),
     getFilterRules(c.env.DB),
   ]);
 
@@ -77,29 +56,14 @@ webRouter.get("/", async (c) => {
     }
   }
 
-  const html = renderPage(
-    result,
-    { q, dmnd, from, to, page, includeClosed, today },
-    { isAdmin, filterRules },
-  );
+  const html = renderPage(result, query, { isAdmin, filterRules });
   return c.html(html);
 });
 
 webRouter.get("/api/bids", async (c) => {
-  const q = c.req.query("q") ?? "";
-  const dmnd = c.req.query("dmnd") ?? "";
-  const from = c.req.query("from") ?? "";
-  const to = c.req.query("to") ?? "";
-  const page = Math.max(1, Number(c.req.query("page") ?? "1"));
+  const query = parseSearchQuery(c.req);
   const pageSize = Math.min(100, Math.max(1, Number(c.req.query("pageSize") ?? "20")));
-  const includeClosed =
-    c.req.query("includeClosed") === "1" || c.req.query("includeClosed") === "true";
-  const today = getKstToday();
-
-  const result = await searchBids(
-    c.env.DB,
-    buildSearchParams({ q, dmnd, from, to, page, pageSize, includeClosed, today }),
-  );
+  const result = await searchBids(c.env.DB, { ...query, pageSize });
 
   return c.json(result);
 });

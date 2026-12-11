@@ -142,4 +142,19 @@ describe("includeClosed query param wiring", () => {
     expect(inc).toContain("취소공고ABC");
     expect(inc).toContain('name="includeClosed" value="1" checked');
   });
+
+  it("applies pageSize to JSON search only", async () => {
+    await seedCancelled();
+
+    const query = "?includeClosed=1&pageSize=1";
+    const res = await webRouter.request(`/api/bids${query}`, {}, testEnv);
+    const body = (await res.json()) as { rows: unknown[]; total: number; pageSize: number };
+    expect(body.total).toBe(2);
+    expect(body.pageSize).toBe(1);
+    expect(body.rows).toHaveLength(1);
+
+    const html = await (await webRouter.request(`/${query}`, {}, testEnv)).text();
+    expect(html).toContain("취소공고ABC");
+    expect(html).toContain("정상공고XYZ");
+  });
 });
