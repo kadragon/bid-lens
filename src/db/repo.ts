@@ -35,6 +35,7 @@ export interface SearchParams {
   to?: string;
   page?: number;
   pageSize?: number;
+  clampPage?: boolean;
   /** true면 마감 지난 공고 포함. 기본 false → 마감 공고 제외. */
   includeClosed?: boolean;
   /** 마감 기준일 YYYY-MM-DD (KST). includeClosed=false일 때만 사용. 생략 시 마감 필터 비활성. */
@@ -56,30 +57,6 @@ function parseAmount(v: string): number | null {
 /** LIKE 메타문자(\ % _)를 이스케이프 — 사용자 입력을 리터럴로 매칭. `ESCAPE '\'` 절과 함께 사용. */
 function escapeLike(v: string): string {
   return v.replace(/[\\%_]/g, "\\$&");
-}
-
-function hasSpecialChars(query: string): boolean {
-  return /[\\%_"]/.test(query);
-}
-
-function shouldApplyFts(query: string): boolean {
-  if (hasSpecialChars(query)) return false;
-  const tokens = query.trim().split(/\s+/).filter(Boolean);
-  // 모든 검색 토큰이 3글자 이상일 때만 FTS 인덱스 활용 (중간글자 매칭 누락 방지)
-  return tokens.length > 0 && tokens.every((t) => t.length >= 3);
-}
-
-/**
- * 사용자 입력 문자열을 FTS5 MATCH 쿼리에 적합하도록 변환합니다.
- * - 공백을 기준으로 단어를 분리합니다.
- * - 각 단어 내의 큰따옴표(")는 두 배("")로 늘려 이스케이프합니다.
- * - 각 단어는 쌍따옴표로 감싸 구문 오류를 방지하고 정확한 단어 매칭을 보장합니다.
- * - 모든 토큰을 AND 조건으로 엮어 공백 검색을 지원합니다.
- */
-function buildFtsQuery(field: string, query: string): string {
-  const tokens = query.trim().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return "";
-  return tokens.map((t) => `${field} : "${t.replace(/"/g, '""')}"*`).join(" AND ");
 }
 
 export async function upsertBids(db: D1Database, items: BidItem[]): Promise<number> {
@@ -148,22 +125,13 @@ export async function upsertBids(db: D1Database, items: BidItem[]): Promise<numb
 }
 
 export async function searchBids(db: D1Database, params: SearchParams): Promise<SearchResult> {
-  const page = Math.max(1, params.page ?? 1);
+  const requestedPage = Math.max(1, params.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, params.pageSize ?? 20));
-  const offset = (page - 1) * pageSize;
 
   const conditions: string[] = [];
   const bindings: (string | number)[] = [];
 
   if (params.q) {
-    const useFts = shouldApplyFts(params.q);
-    const ftsQuery = useFts ? buildFtsQuery("bid_ntce_nm", params.q) : null;
-    if (ftsQuery) {
-      conditions.push(
-        "(bid_ntce_no, bid_ntce_ord) IN (SELECT bid_ntce_no, bid_ntce_ord FROM bids_fts WHERE bids_fts MATCH ?)",
-      );
-      bindings.push(ftsQuery);
-    }
     const tokens = params.q.trim().split(/\s+/).filter(Boolean);
     for (const token of tokens) {
       conditions.push("bid_ntce_nm LIKE ? ESCAPE '\\'");
@@ -220,6 +188,10 @@ export async function searchBids(db: D1Database, params: SearchParams): Promise<
     .first<{ total: number }>();
 
   const total = countResult?.total ?? 0;
+  const page = params.clampPage
+    ? Math.min(requestedPage, Math.max(1, Math.ceil(total / pageSize)))
+    : requestedPage;
+  const offset = (page - 1) * pageSize;
 
   const querySql = `
     WITH ranked AS (
