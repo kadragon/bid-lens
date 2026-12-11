@@ -165,6 +165,18 @@ describe("searchBids FTS5 searching and escaping", () => {
     expect(res.total).toBe(1);
   });
 
+  it("matches an institution name within a token", async () => {
+    await upsertBids(env.DB, [
+      bid({ bidNtceNo: "institution", dmndInsttNm: "한국교원대학교" }),
+      bid({ bidNtceNo: "title", bidNtceNm: "교원대학교 시스템 구축" }),
+    ]);
+
+    const res = await searchBids(env.DB, { dmnd: "교원대학교" });
+
+    expect(res.rows.map((r) => r.bid_ntce_no)).toEqual(["institution"]);
+    expect(res.total).toBe(1);
+  });
+
   it("matches dmnd underscore literally", async () => {
     await upsertBids(env.DB, [
       bid({ bidNtceNo: "u", dmndInsttNm: "A_대학교" }),
