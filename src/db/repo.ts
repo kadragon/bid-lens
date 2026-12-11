@@ -171,14 +171,7 @@ export async function searchBids(db: D1Database, params: SearchParams): Promise<
     }
   }
   if (params.dmnd) {
-    const useFts = shouldApplyFts(params.dmnd);
-    const ftsQuery = useFts ? buildFtsQuery("dmnd_instt_nm", params.dmnd) : null;
-    if (ftsQuery) {
-      conditions.push(
-        "(bid_ntce_no, bid_ntce_ord) IN (SELECT bid_ntce_no, bid_ntce_ord FROM bids_fts WHERE bids_fts MATCH ?)",
-      );
-      bindings.push(ftsQuery);
-    }
+    // Institution searches need substring matches inside a single FTS token.
     const tokens = params.dmnd.trim().split(/\s+/).filter(Boolean);
     for (const token of tokens) {
       conditions.push("dmnd_instt_nm LIKE ? ESCAPE '\\'");
