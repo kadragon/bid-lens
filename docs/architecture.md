@@ -38,7 +38,7 @@ src/
 `client.ts` paginated fetch → only items passing `filter.isTargetBid` → `repo.upsert` (duplicate PKs ignored) → `bids_fts` virtual table synced automatically by triggers.
 
 **Search (`fetch`):**
-`routes.ts` query parameters → `repo` hybrid FTS5 MATCH + LIKE search, with a window function selecting the single latest revision and aggregating history → `render.ts` HTML or JSON response (previous-revision badges rendered).
+`routes.ts` passes query parameters to `repo`, which selects the latest revision per notice with a window function and matches escaped `LIKE` substrings in title and institution names. The HTML route requests recovery to the last available page for stale page links. The results include revision history for HTML badges and JSON clients.
 
 ## D1 Schema
 
@@ -58,6 +58,5 @@ Schema changes go in a new `migrations/000N_*.sql` (never edit an existing file)
 
 ## Known Constraints
 
-- Search is a hybrid of FTS5 MATCH and SQL LIKE — index-scan performance plus literal matching accuracy for special characters.
 - Retention keeps everything: closed and cancelled notices stay searchable so past projects can still be analyzed.
 - The proxy can return an XML error envelope even when `type=json` is requested — handled in `client.ts`.

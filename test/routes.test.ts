@@ -90,6 +90,37 @@ describe("GET / bid notice date from/to filter", () => {
   });
 });
 
+describe("search pagination", () => {
+  it("recovers a saved HTML page using the original filters", async () => {
+    await upsertBids(env.DB, [
+      bid({ bidNtceNo: "open", bidNtceNm: "플랫폼 신규 구축" }),
+      bid({ bidNtceNo: "closed", bidNtceNm: "플랫폼 종료 사업", bidClseDate: "2000-01-01" }),
+      bid({ bidNtceNo: "other", bidNtceNm: "플랫폼 운영 사업", dmndInsttNm: "다른대학교" }),
+    ]);
+    const filters = new URLSearchParams({ q: "플랫폼", dmnd: "테스트대학교", page: "2" });
+
+    const res = await webRouter.request(`/?${filters}`, {}, testEnv);
+    const html = await res.text();
+
+    expect(res.status).toBe(200);
+    expect(html).toContain("플랫폼 신규 구축");
+    expect(html).not.toContain("플랫폼 종료 사업");
+    expect(html).not.toContain("플랫폼 운영 사업");
+    expect(html).toContain("총 1건 · 1/1 페이지");
+    expect(html).toContain('value="플랫폼"');
+    expect(html).toContain('value="테스트대학교"');
+  });
+
+  it("returns an empty page for an out-of-range JSON API request", async () => {
+    await upsertBids(env.DB, [bid({ bidNtceNo: "open" })]);
+
+    const res = await webRouter.request("/api/bids?page=2", {}, testEnv);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ rows: [], total: 1, page: 2 });
+  });
+});
+
 // Route-level guard: the includeClosed wiring is what commit 704eada silently deleted.
 // repo.test.ts covers the SQL and render.test.ts the markup — only these assert that the
 // query param actually reaches searchBids, so a repeat deletion cannot pass a green suite.

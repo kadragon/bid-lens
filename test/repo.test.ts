@@ -139,7 +139,17 @@ describe("searchBids closed-notice soft filter", () => {
   });
 });
 
-describe("searchBids FTS5 searching and escaping", () => {
+describe("searchBids text matching and escaping", () => {
+  it("matches a title substring within a token", async () => {
+    const title = "한국교원대학교 정보시스템 구축";
+    await upsertBids(env.DB, [bid({ bidNtceNo: "infix", bidNtceNm: title })]);
+
+    const res = await searchBids(env.DB, { q: "교원대학교" });
+
+    expect(res.rows.map((row) => row.bid_ntce_nm)).toEqual([title]);
+    expect(res.total).toBe(1);
+  });
+
   it("matches multiple words split by space (AND matching)", async () => {
     await upsertBids(env.DB, [
       bid({ bidNtceNo: "a", bidNtceNm: "AI 플랫폼 구축 사업" }),

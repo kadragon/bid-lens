@@ -42,7 +42,7 @@ webRouter.get("/favicon.ico", (c) => c.redirect("/favicon.svg", 308));
 webRouter.get("/", async (c) => {
   const query = parseSearchQuery(c.req);
   const [result, filterRules] = await Promise.all([
-    searchBids(c.env.DB, query),
+    searchBids(c.env.DB, { ...query, clampPage: true }),
     getFilterRules(c.env.DB),
   ]);
 
