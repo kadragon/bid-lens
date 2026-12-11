@@ -170,7 +170,9 @@ function parsePositiveInt(input: string | undefined): number | null {
   return Number(input);
 }
 
-function parseCollectSummary(query: Record<string, string>): AdminCollectSummary | undefined {
+function parseCollectSummary(
+  query: Record<string, string | undefined>,
+): AdminCollectSummary | undefined {
   const date = query.collectDate;
   if (!date) return undefined;
   const fetched = parsePositiveInt(query.fetched);
