@@ -48,11 +48,11 @@ Expand a short request into a spec. Use it for multi-session or structural work;
 
 1. Write `docs/design/{feature}.md` with user stories, high-level technical design, and a phased feature list. **No granular implementation detail** — errors here cascade downstream.
 2. Review with the user. Do not proceed before approval.
-3. Decompose the approved spec into `backlog.md` items.
+3. Decompose the approved spec into GitHub issues labeled `task-queue`.
 
 ## `draft` — Documentation
 
-Write or update `docs/`. Ground every claim in current code. **Never modify production code.** If writing the doc reveals a missing constraint, add an item to `backlog.md` and stop there.
+Write or update `docs/`. Ground every claim in current code. **Never modify production code.** If writing the doc reveals a missing constraint, file a GitHub issue labeled `task-queue` and stop there.
 
 ## `constrain` — Structural Enforcement
 
@@ -60,14 +60,14 @@ Turn a Golden Principle from prose into machinery.
 
 1. Write the structural test or lint rule **first**.
 2. Run it and confirm it fails.
-3. If current code violates it, add a remediation item to `backlog.md` — do not fix it here.
+3. If current code violates it, file a remediation issue labeled `task-queue` — do not fix it here.
 4. Update `docs/architecture.md` and the AGENTS.md Golden Principles.
 
 Existing example: Golden Principle #7 (seed ↔ `DEFAULT_RULES` sync) is enforced by `test/seed.test.ts`.
 
 ## `sweep` — Garbage Collection
 
-Run between features. Record findings in `backlog.md` tagged `[doc]`, `[constraint]`, `[debt]`, or `[harness]`. Fix trivial items inline; leave the rest.
+Run between features. Record findings as GitHub issues labeled `task-queue` with `[doc]`, `[constraint]`, `[debt]`, or `[harness]` tags. Fix trivial items inline; leave the rest.
 
 The harness itself is in scope: "is this component still compensating for a real model limitation?" If not, delete it.
 
@@ -79,12 +79,12 @@ State the question → research or prototype → report options and trade-offs �
 
 ## Permitted Side-Effects
 
-| Primary workflow | Permitted                                                               |
-| ---------------- | ----------------------------------------------------------------------- |
-| `code`           | Add discovered issues to `backlog.md` as `[doc]` / `[constraint]` items |
-| `code`           | Update related `docs/` after implementing                               |
-| `draft`          | Add a `backlog.md` item when the doc reveals missing behavior           |
-| `sweep`          | Fix trivial `[doc]` items inline                                        |
+| Primary workflow | Permitted                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `code`           | Add discovered issues to GitHub issues labeled `task-queue` as `[doc]` / `[constraint]` items |
+| `code`           | Update related `docs/` after implementing                                                     |
+| `draft`          | Add a GitHub issue labeled `task-queue` when the doc reveals missing behavior                 |
+| `sweep`          | Fix trivial `[doc]` items inline                                                              |
 
 **Not permitted:** writing production code during `draft` or `sweep`.
 
@@ -92,7 +92,7 @@ State the question → research or prototype → report options and trade-offs �
 
 ## Sprint Files
 
-- `backlog.md` — queue of work not yet started (`## Next`) plus the PR review backlog (`## Review Backlog`). Always present.
+- GitHub issues labeled `task-queue` — queue of work not yet started plus the PR review backlog.
 - `tasks.md` — active Sprint Contract for a multi-item sprint only. Delete the file when the sprint lands. Single-item sprints skip it and pass the contract inline to `qa-verifier`.
 
 `tasks.md` h1 sprint block schema:
@@ -104,7 +104,7 @@ status: open | active
 
 ## Covers
 
-- [ ] <item line copied verbatim from backlog.md>
+- <issue ref and title, e.g. `#123 [DOC] Example task`>
 
 ## Scope
 
