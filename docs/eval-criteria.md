@@ -106,7 +106,7 @@ Does it follow `DESIGN.md` components, colors, and typography, and stay server-r
 3. Run `pnpm typecheck && pnpm lint && pnpm test` and quote the output verbatim.
 4. List pass/fail per contract item **with evidence** first. Scores come after evidence, never before.
 5. Grade each criterion independently. A strong score on one criterion never excuses weakness on another.
-6. Below threshold → report findings to the orchestrator → fix → re-evaluate once. Findings deferred past this sprint go to `backlog.md`.
+6. Below threshold → report findings to the orchestrator → fix → re-evaluate once. Findings deferred past this sprint go into GitHub issues labeled `task-queue`.
 
 The evaluator is **skeptical by default**: look for what is broken, not for what works.
 
@@ -126,7 +126,7 @@ Structurally this is the delegation-bypass problem: identify the issue correctly
 
 ## Calibration Examples
 
-Drawn from this repo's own history (see the `backlog.md` Review Backlog).
+Drawn from this repo's own history; the archived review decisions are in closed GitHub issues #90–#95 labeled `task-queue`.
 
 ### Score 2 — Correctness
 

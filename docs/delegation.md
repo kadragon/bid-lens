@@ -80,7 +80,7 @@ For a named agent, messaging _is_ the delivery channel. Omit the report-back ins
 ## Applying Subagent Output
 
 - **Structural fix** (typo, missing import) → apply in the current cycle
-- **Behavioral change** (new feature, changed logic) → add to `backlog.md`; never apply directly
+- **Behavioral change** (new feature, changed logic) → file a GitHub issue labeled `task-queue`; never apply directly
 - **Conflicts with a design doc** → report both options to the user; do not choose
 
 ## Reusable Roles
