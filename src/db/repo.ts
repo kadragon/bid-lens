@@ -59,6 +59,17 @@ function escapeLike(v: string): string {
   return v.replace(/[\\%_]/g, "\\$&");
 }
 
+/**
+ * Words used per search field; the rest are ignored. Each word costs one bound parameter and one
+ * level of expression depth, and D1 allows 100 of each per query. The cap is per field so that a
+ * long title search cannot drop the institution filter.
+ */
+const MAX_WORDS_PER_FIELD = 30;
+
+function searchWords(v: string): string[] {
+  return v.trim().split(/\s+/).filter(Boolean).slice(0, MAX_WORDS_PER_FIELD);
+}
+
 export async function upsertBids(db: D1Database, items: BidItem[]): Promise<number> {
   if (items.length === 0) return 0;
 
@@ -132,16 +143,14 @@ export async function searchBids(db: D1Database, params: SearchParams): Promise<
   const bindings: (string | number)[] = [];
 
   if (params.q) {
-    const tokens = params.q.trim().split(/\s+/).filter(Boolean);
-    for (const token of tokens) {
+    for (const token of searchWords(params.q)) {
       conditions.push("bid_ntce_nm LIKE ? ESCAPE '\\'");
       bindings.push(`%${escapeLike(token)}%`);
     }
   }
   if (params.dmnd) {
     // Institution searches need substring matches inside a single FTS token.
-    const tokens = params.dmnd.trim().split(/\s+/).filter(Boolean);
-    for (const token of tokens) {
+    for (const token of searchWords(params.dmnd)) {
       conditions.push("dmnd_instt_nm LIKE ? ESCAPE '\\'");
       bindings.push(`%${escapeLike(token)}%`);
     }
