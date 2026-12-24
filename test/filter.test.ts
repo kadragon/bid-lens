@@ -489,3 +489,33 @@ describe("parseFilterInputs", () => {
     expect(out[0]?.bidNtceNo).toBe("20250001");
   });
 });
+
+describe("segment rule shared by explainBid and classifySegments", () => {
+  const ruleSets: [string, FilterRules][] = [
+    ["default rules", DEFAULT_RULES],
+    ["empty include", rules({ industryInclude: [] })],
+    ["empty exclude", rules({ industryExclude: [] })],
+    ["both empty", rules({ industryInclude: [], industryExclude: [] })],
+    ["overlapping patterns", rules({ industryExclude: ["소프트웨어", "정보"] })],
+  ];
+  const industries = [
+    "소프트웨어개발공급업",
+    "디지털콘텐츠개발서비스사업",
+    "건축설계및관련서비스업",
+    "건축설계및관련서비스업, 디지털콘텐츠개발서비스사업",
+    "디지털콘텐츠개발서비스사업, 소프트웨어개발공급업",
+    " 정보보호서비스업 ,컴퓨터관련서비스업",
+    "",
+  ];
+
+  it.each(ruleSets)("agrees on pass and keyword under %s", (_name, ruleSet) => {
+    for (const industry of industries) {
+      const verdict = explainBid(makeBid({ bidprcPsblIndstrytyNm: industry }), ruleSet);
+      const passing = classifySegments(industry, ruleSet).find(
+        (s) => !s.excluded && (ruleSet.industryInclude.length === 0 || s.matchedBy !== null),
+      );
+      expect(verdict.pass, industry).toBe(passing !== undefined);
+      if (passing) expect(verdict.keyword, industry).toBe(passing.matchedBy);
+    }
+  });
+});
