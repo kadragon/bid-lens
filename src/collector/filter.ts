@@ -16,25 +16,37 @@ export interface FilterRules {
   industryExclude: string[];
 }
 
-/** rule_type 식별자 — D1 filter_rules.rule_type 와 1:1. */
-export type RuleType = keyof FilterRulesByType;
-type FilterRulesByType = {
-  dmnd_include: string;
-  dmnd_exclude: string;
-  bsns_div_equals: string;
-  name_exclude: string;
-  industry_include: string;
-  industry_exclude: string;
-};
+/**
+ * Each rule group and its rule_type in D1 filter_rules — the only list of rule types.
+ * A group added to FilterRules does not compile until it has a type here.
+ */
+const RULE_TYPE_BY_GROUP = {
+  dmndInclude: "dmnd_include",
+  dmndExclude: "dmnd_exclude",
+  bsnsDivEquals: "bsns_div_equals",
+  nameExclude: "name_exclude",
+  industryInclude: "industry_include",
+  industryExclude: "industry_exclude",
+} as const satisfies Record<keyof FilterRules, string>;
 
-export const RULE_TYPES: readonly RuleType[] = [
-  "dmnd_include",
-  "dmnd_exclude",
-  "bsns_div_equals",
-  "name_exclude",
-  "industry_include",
-  "industry_exclude",
-] as const;
+const RULE_GROUPS = Object.keys(RULE_TYPE_BY_GROUP) as (keyof FilterRules)[];
+
+/** rule_type 식별자 — D1 filter_rules.rule_type 와 1:1. */
+export type RuleType = (typeof RULE_TYPE_BY_GROUP)[keyof FilterRules];
+
+export function isRuleType(v: string): v is RuleType {
+  return (Object.values(RULE_TYPE_BY_GROUP) as string[]).includes(v);
+}
+
+/** Collect stored rules into their groups, in row order. Rows of an unknown type are ignored. */
+export function groupRules(rows: readonly { rule_type: string; pattern: string }[]): FilterRules {
+  const rules: Partial<FilterRules> = {};
+  for (const group of RULE_GROUPS) {
+    const type = RULE_TYPE_BY_GROUP[group];
+    rules[group] = rows.filter((row) => row.rule_type === type).map((row) => row.pattern);
+  }
+  return rules as FilterRules;
+}
 
 /**
  * 기본 규칙 — 하드코딩 시절 동작과 동일.
@@ -183,14 +195,6 @@ export function compareRules<T extends FilterInput>(
   return result;
 }
 
-const RULE_KEYS: readonly (keyof FilterRules)[] = [
-  "dmndInclude",
-  "dmndExclude",
-  "bsnsDivEquals",
-  "nameExclude",
-  "industryInclude",
-  "industryExclude",
-];
 const INPUT_KEYS: readonly (keyof FilterInput)[] = [
   "dmndInsttNm",
   "bsnsDivNm",
@@ -207,7 +211,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 export function parseFilterRules(raw: unknown): { rules: FilterRules; usedDefault: boolean } {
   if (!isRecord(raw)) throw new Error("expected a FilterRules object");
   const rules: Partial<FilterRules> = {};
-  for (const key of RULE_KEYS) {
+  for (const key of RULE_GROUPS) {
     const v = raw[key];
     if (!Array.isArray(v) || !v.every((p) => typeof p === "string")) {
       throw new Error(`"${key}" must be a string array`);
@@ -216,7 +220,7 @@ export function parseFilterRules(raw: unknown): { rules: FilterRules; usedDefaul
     if (patterns.includes("")) throw new Error(`"${key}" has an empty pattern`);
     rules[key] = patterns;
   }
-  if (RULE_KEYS.every((key) => rules[key]?.length === 0)) {
+  if (RULE_GROUPS.every((key) => rules[key]?.length === 0)) {
     return { rules: structuredClone(DEFAULT_RULES), usedDefault: true };
   }
   return { rules: rules as FilterRules, usedDefault: false };

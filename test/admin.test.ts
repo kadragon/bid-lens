@@ -64,6 +64,19 @@ describe("admin auth", () => {
     expect(depth).toBe(0);
   });
 
+  it("shows one section per rule type, in a fixed order", () => {
+    const types = [...renderAdminPage([]).matchAll(/name="rule_type" value="([^"]+)"/g)];
+
+    expect(types.map((match) => match[1])).toEqual([
+      "dmnd_include",
+      "dmnd_exclude",
+      "bsns_div_equals",
+      "name_exclude",
+      "industry_include",
+      "industry_exclude",
+    ]);
+  });
+
   it("returns 401 for GET /admin without auth header", async () => {
     const res = await adminRouter.request("/", {}, testEnv);
     expect(res.status).toBe(401);
