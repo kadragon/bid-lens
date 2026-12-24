@@ -8,6 +8,12 @@ import { renderPage } from "./render";
 
 export const webRouter = new Hono<{ Bindings: Env }>();
 
+/** Clamps to at least 1. A missing or non-integer value, or one too large for SQLite, takes the fallback. */
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  const value = Number(raw ?? fallback);
+  return Number.isSafeInteger(value) ? Math.max(1, value) : fallback;
+}
+
 function parseSearchQuery(req: HonoRequest) {
   const includeClosed = req.query("includeClosed");
   return {
@@ -15,7 +21,7 @@ function parseSearchQuery(req: HonoRequest) {
     dmnd: req.query("dmnd") ?? "",
     from: req.query("from") ?? "",
     to: req.query("to") ?? "",
-    page: Math.max(1, Number(req.query("page") ?? "1")),
+    page: parsePositiveInt(req.query("page"), 1),
     includeClosed: includeClosed === "1" || includeClosed === "true",
     today: kstDateIso(new Date()),
   };
@@ -46,7 +52,7 @@ webRouter.get("/", async (c) => {
 
 webRouter.get("/api/bids", async (c) => {
   const query = parseSearchQuery(c.req);
-  const pageSize = Math.min(100, Math.max(1, Number(c.req.query("pageSize") ?? "20")));
+  const pageSize = Math.min(100, parsePositiveInt(c.req.query("pageSize"), 20));
   const result = await searchBids(c.env.DB, { ...query, pageSize });
 
   return c.json(result);
