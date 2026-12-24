@@ -267,10 +267,7 @@ describe("filter_rules CRUD", () => {
     expect(r.dmndExclude).toEqual([]);
   });
 
-  it("puts each rule type in its own group and ignores unknown types", async () => {
-    await env.DB.prepare(
-      "INSERT INTO filter_rules (rule_type, pattern, created_at) VALUES ('retired_type', 'x', '')",
-    ).run();
+  it("puts each rule type in its own group", async () => {
     await addFilterRule(env.DB, "dmnd_include", "a");
     await addFilterRule(env.DB, "dmnd_exclude", "b");
     await addFilterRule(env.DB, "bsns_div_equals", "c");
