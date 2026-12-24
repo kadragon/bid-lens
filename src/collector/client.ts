@@ -74,19 +74,33 @@ function bidKey(no: string, ord: string): string {
   return `${no}\u0000${ord}`;
 }
 
-function standardBidParams(startDt: string, endDt: string): URLSearchParams {
-  return new URLSearchParams({
-    bidNtceBgnDt: startDt,
-    bidNtceEndDt: endDt,
-  });
+interface FeedPage<TItem> {
+  page: number;
+  totalPages: number;
+  totalCount: number;
+  items: TItem[];
 }
 
-function serviceBidParams(startDt: string, endDt: string): URLSearchParams {
-  return new URLSearchParams({
-    inqryDiv: "1",
-    inqryBgnDt: startDt,
-    inqryEndDt: endDt,
-  });
+/**
+ * Every page of a KONEPS list endpoint. Page 0 carries no items: it is the preflight
+ * (numOfRows=1) that reports totalCount. KONEPS answers an empty page with null or a string.
+ */
+async function* fetchPages<TItem>(
+  config: BidClientConfig,
+  path: string,
+  query: Record<string, string>,
+): AsyncGenerator<FeedPage<TItem>> {
+  const params = new URLSearchParams(query);
+  const preflight = await fetchPage(config, path, params, 1, 1);
+  const totalCount = preflight.response.body.totalCount;
+  const totalPages = Math.ceil(totalCount / MAX_ROWS_PER_PAGE);
+  yield { page: 0, totalPages, totalCount, items: [] };
+
+  for (let page = 1; page <= totalPages; page++) {
+    const data = await fetchPage<TItem>(config, path, params, page, MAX_ROWS_PER_PAGE);
+    const items = data.response.body.items;
+    yield { page, totalPages, totalCount, items: !items || typeof items === "string" ? [] : items };
+  }
 }
 
 export function extractProposalRequestAttachment(
@@ -107,24 +121,14 @@ async function fetchProposalRequestAttachments(
   startDt: string,
   endDt: string,
 ): Promise<Map<string, ProposalRequestAttachment>> {
-  const path = "/BidPublicInfoService/getBidPblancListInfoServc";
-  const preflight = await fetchPage(config, path, serviceBidParams(startDt, endDt), 1, 1);
-  const totalCount = preflight.response.body.totalCount;
-  const totalPages = Math.ceil(totalCount / MAX_ROWS_PER_PAGE);
   const attachments = new Map<string, ProposalRequestAttachment>();
+  const pages = fetchPages<BidAttachmentItem>(
+    config,
+    "/BidPublicInfoService/getBidPblancListInfoServc",
+    { inqryDiv: "1", inqryBgnDt: startDt, inqryEndDt: endDt },
+  );
 
-  for (let page = 1; page <= totalPages; page++) {
-    const data = await fetchPage<BidAttachmentItem>(
-      config,
-      path,
-      serviceBidParams(startDt, endDt),
-      page,
-      MAX_ROWS_PER_PAGE,
-    );
-    const items = data.response.body.items;
-
-    if (!items || typeof items === "string") continue;
-
+  for await (const { items } of pages) {
     for (const item of items) {
       const attachment = extractProposalRequestAttachment(item);
       if (attachment) attachments.set(bidKey(item.bidNtceNo, item.bidNtceOrd), attachment);
@@ -136,7 +140,6 @@ async function fetchProposalRequestAttachments(
 
 /**
  * 날짜창(YYYYMMDDHHmm 형식)의 입찰공고 전량 수집 후 반환.
- * 페이지네이션은 preflight(numOfRows=1)로 totalCount 확인 후 처리.
  */
 export async function fetchBids(
   config: BidClientConfig,
@@ -144,36 +147,19 @@ export async function fetchBids(
   endDt: string,
   onProgress?: (progress: FetchBidsProgress) => void | Promise<void>,
 ): Promise<BidItem[]> {
-  // preflight: totalCount 확인
-  const path = "/PubDataOpnStdService/getDataSetOpnStdBidPblancInfo";
-  const preflight = await fetchPage(config, path, standardBidParams(startDt, endDt), 1, 1);
-  const totalCount = preflight.response.body.totalCount;
-  const totalPages = Math.ceil(totalCount / MAX_ROWS_PER_PAGE);
-
-  await onProgress?.({ page: 0, totalPages, fetched: 0, totalCount });
-
-  if (totalCount === 0) return [];
-
   const results: BidItem[] = [];
+  let dayTotal = 0;
+  const pages = fetchPages<BidItem>(config, "/PubDataOpnStdService/getDataSetOpnStdBidPblancInfo", {
+    bidNtceBgnDt: startDt,
+    bidNtceEndDt: endDt,
+  });
 
-  for (let page = 1; page <= totalPages; page++) {
-    const data = await fetchPage(
-      config,
-      path,
-      standardBidParams(startDt, endDt),
-      page,
-      MAX_ROWS_PER_PAGE,
-    );
-    const items = data.response.body.items;
-
-    if (!items || typeof items === "string") {
-      await onProgress?.({ page, totalPages, fetched: results.length, totalCount });
-      continue;
-    }
-
+  for await (const { page, totalPages, totalCount, items } of pages) {
     results.push(...items);
+    dayTotal = totalCount;
     await onProgress?.({ page, totalPages, fetched: results.length, totalCount });
   }
+  if (dayTotal === 0) return [];
 
   try {
     const attachments = await fetchProposalRequestAttachments(config, startDt, endDt);
