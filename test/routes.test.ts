@@ -157,6 +157,46 @@ describe("search pagination", () => {
   });
 });
 
+describe("search with very many words", () => {
+  const words = (word: string, count: number) => Array(count).fill(word).join(" ");
+  const dates = { from: "2026-01-01", to: "2026-12-31" };
+
+  it.each([
+    ["q", { q: words("공고", 100) }],
+    ["dmnd", { dmnd: words("대학", 100) }],
+    ["q and dmnd", { q: words("공고", 50), dmnd: words("대학", 50) }],
+    [
+      "q and dmnd with every other filter",
+      { q: words("공고", 100), dmnd: words("대학", 100), ...dates },
+    ],
+  ])("answers 200 for a long %s", async (_label, filters) => {
+    await upsertBids(env.DB, [
+      bid({ bidNtceNo: "match" }),
+      bid({ bidNtceNo: "other-title", bidNtceNm: "플랫폼 구축", dmndInsttNm: "연구원" }),
+    ]);
+    const query = new URLSearchParams(filters);
+
+    const html = await webRouter.request(`/?${query}`, {}, testEnv);
+    expect(html.status).toBe(200);
+
+    const json = await webRouter.request(`/api/bids?${query}`, {}, testEnv);
+    expect(json.status).toBe(200);
+    expect(await json.json()).toMatchObject({ rows: [{ bid_ntce_no: "match" }], total: 1 });
+  });
+
+  it("still filters by institution when q alone is over the limit", async () => {
+    await upsertBids(env.DB, [
+      bid({ bidNtceNo: "match" }),
+      bid({ bidNtceNo: "other", dmndInsttNm: "다른대학교" }),
+    ]);
+    const query = new URLSearchParams({ q: words("공고", 100), dmnd: "테스트대학교" });
+
+    const res = await webRouter.request(`/api/bids?${query}`, {}, testEnv);
+
+    expect(await res.json()).toMatchObject({ rows: [{ bid_ntce_no: "match" }], total: 1 });
+  });
+});
+
 // Route-level guard: the includeClosed wiring is what commit 704eada silently deleted.
 // repo.test.ts covers the SQL and render.test.ts the markup — only these assert that the
 // query param actually reaches searchBids, so a repeat deletion cannot pass a green suite.
