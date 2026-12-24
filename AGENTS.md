@@ -17,7 +17,7 @@ Cloudflare Workers (TypeScript, Hono) + D1. Cron UTC 00:00 (KST 09:00). Server-r
 
 ## Stack
 
-TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) · Biome (lint+format) · Vitest + `@cloudflare/vitest-pool-workers` (D1 integration) · lefthook (pre-commit) · wrangler.
+TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) · Biome (lint+format) · Vitest + `@cloudflare/vitest-plugin` (D1 integration) · lefthook (pre-commit) · wrangler.
 
 ## Critical Files
 
