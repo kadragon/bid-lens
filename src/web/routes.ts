@@ -1,8 +1,7 @@
 import { Hono, type HonoRequest } from "hono";
-import { getCookie } from "hono/cookie";
 import { getFilterRules, searchBids } from "../db/repo";
 import type { Env } from "../types";
-import { passwordFingerprint } from "./admin";
+import { hasAdminSession } from "./admin-session";
 import { FAVICON_SVG } from "./favicon";
 import { renderPage } from "./render";
 
@@ -41,20 +40,11 @@ webRouter.get("/favicon.ico", (c) => c.redirect("/favicon.svg", 308));
 
 webRouter.get("/", async (c) => {
   const query = parseSearchQuery(c.req);
-  const [result, filterRules] = await Promise.all([
+  const [result, filterRules, isAdmin] = await Promise.all([
     searchBids(c.env.DB, { ...query, clampPage: true }),
     getFilterRules(c.env.DB),
+    hasAdminSession(c),
   ]);
-
-  // admin_auth 쿠키값이 현재 비밀번호 핑거프린트와 일치하면 isAdmin
-  let isAdmin = false;
-  if (c.env.ADMIN_PASSWORD) {
-    const cookie = getCookie(c, "admin_auth");
-    if (cookie) {
-      const expected = await passwordFingerprint(c.env.ADMIN_PASSWORD);
-      isAdmin = cookie === expected;
-    }
-  }
 
   const html = renderPage(result, query, { isAdmin, filterRules });
   return c.html(html);
