@@ -50,6 +50,20 @@ describe("admin auth", () => {
     expect(html).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg" />');
   });
 
+  // An unbalanced brace makes the browser drop the rule after it without any error.
+  it("keeps the braces in the style block balanced", () => {
+    const css = renderAdminPage([]).match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+    let depth = 0;
+    for (const char of css) {
+      if (char === "{") depth += 1;
+      if (char === "}") depth -= 1;
+      expect(depth).toBeGreaterThanOrEqual(0);
+    }
+
+    expect(css).toContain(".group h2 {");
+    expect(depth).toBe(0);
+  });
+
   it("returns 401 for GET /admin without auth header", async () => {
     const res = await adminRouter.request("/", {}, testEnv);
     expect(res.status).toBe(401);
