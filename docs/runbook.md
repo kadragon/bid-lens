@@ -71,6 +71,7 @@ ADMIN_PASSWORD=...
 
 ## Incident Response
 
+- **Cron run recorded as failed:** at least one of the two days could not be collected. The error names the dates; the days that worked are saved. The next run retries only the newer day, so collect a failed older day again from `/admin`.
 - **Zero rows collected:** check whether the proxy returned an XML error envelope (it can happen even with `type=json`). `client.ts` handles that case, but the key or URL may have expired — verify the secrets.
 - **D1 migration failure:** reproduce locally with `migrate:local` and fix there. Never edit an existing migration; add a new file.
 - **Commit blocked by type/lint errors:** run `pnpm typecheck` or `pnpm lint:fix` directly to see the cause.

@@ -199,6 +199,24 @@ describe("renderPage search form", () => {
   });
 });
 
+describe("renderPage output escaping", () => {
+  const page = (over: Partial<BidRow>): string =>
+    renderPage(
+      { rows: [row({ bid_ntce_no: "esc", ...over })], total: 1, page: 1, pageSize: 20 },
+      baseQuery,
+    );
+
+  it("escapes the notice date", () => {
+    expect(page({ bid_ntce_date: "<2026>" })).toContain('<td class="ntce-date">&lt;2026&gt;</td>');
+  });
+
+  it("escapes the revision number in the history badge title", () => {
+    expect(page({ bid_ntce_ord: "02", history_ords: '0"1,02' })).toContain(
+      'title="이전 공고 0&quot;1차 보기"',
+    );
+  });
+});
+
 describe("renderPage history badge and expired status", () => {
   const baseQueryWithToday = { ...baseQuery, today: "2026-05-29" };
 

@@ -468,7 +468,7 @@ function renderHistoryBadges(row: BidRow): string {
   const chips = ords
     .map((o) => {
       const url = getHistoryUrl(row.bid_ntce_url, o);
-      return `<a href="${safeUrl(url)}" target="_blank" rel="noopener noreferrer" class="badge badge-default" style="margin-left:4px; font-size:10px; text-decoration:none; opacity:0.8;" title="이전 공고 ${o}차 보기">${escapeHtml(o)}차</a>`;
+      return `<a href="${safeUrl(url)}" target="_blank" rel="noopener noreferrer" class="badge badge-default" style="margin-left:4px; font-size:10px; text-decoration:none; opacity:0.8;" title="이전 공고 ${escapeHtml(o)}차 보기">${escapeHtml(o)}차</a>`;
     })
     .join("");
 
@@ -491,7 +491,7 @@ function renderRow(row: BidRow, opts?: RenderOpts, today?: string): string {
   <td>${escapeHtml(row.dmnd_instt_nm ?? "-")}</td>
   <td><span class="method ${contractMethodClass(row.cntrct_cncls_mthd_nm)}">${escapeHtml(row.cntrct_cncls_mthd_nm ?? "-")}</span></td>
   <td class="amount">${formatAmount(row.asign_bdgt_amt)}</td>
-  <td class="ntce-date">${formatDate(row.bid_ntce_date)}</td>
+  <td class="ntce-date">${escapeHtml(formatDate(row.bid_ntce_date))}</td>
 </tr>`;
 }
 
