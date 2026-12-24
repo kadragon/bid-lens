@@ -23,7 +23,8 @@ src/
   web/
     routes.ts       #   HTTP routes (Hono)
     render.ts       #   HTML templates (server-rendered, no SPA)
-    admin.ts        #   Admin routes — login/session, filter-rule CRUD, manual collection
+    admin.ts        #   Admin routes — login gate, filter-rule CRUD, manual collection
+    admin-session.ts #  Admin session cookie and password check, shared by routes.ts and admin.ts
     render-admin.ts #   Admin HTML templates
     favicon.ts      #   Inline favicon SVG constant
 ```

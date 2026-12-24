@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { BidItem } from "../src/collector/types";
 import { upsertBids } from "../src/db/repo";
 import type { Env } from "../src/types";
+import { adminRouter } from "../src/web/admin";
 import { webRouter } from "../src/web/routes";
 
 function bid(over: Partial<BidItem> & Pick<BidItem, "bidNtceNo">): BidItem {
@@ -187,5 +188,45 @@ describe("includeClosed query param wiring", () => {
     const html = await (await webRouter.request(`/${query}`, {}, testEnv)).text();
     expect(html).toContain("취소공고ABC");
     expect(html).toContain("정상공고XYZ");
+  });
+});
+
+describe("admin controls on GET /", () => {
+  const password = "test-pw";
+  const adminEnv: Env = { ...testEnv, ADMIN_PASSWORD: password };
+  const ADMIN_CONTROL = 'action="/admin/rules"';
+
+  async function loginCookie(): Promise<string> {
+    const res = await adminRouter.request(
+      "/",
+      { headers: { Authorization: `Basic ${btoa(`admin:${password}`)}` } },
+      adminEnv,
+    );
+    return res.headers.get("Set-Cookie")?.split(";")[0] ?? "";
+  }
+
+  async function listPage(cookie: string | null, routeEnv: Env): Promise<string> {
+    const headers: Record<string, string> = cookie === null ? {} : { Cookie: cookie };
+    return (await webRouter.request("/", { headers }, routeEnv)).text();
+  }
+
+  beforeEach(async () => {
+    await upsertBids(env.DB, [bid({ bidNtceNo: "open" })]);
+  });
+
+  it("shows them for the session cookie issued by /admin", async () => {
+    expect(await listPage(await loginCookie(), adminEnv)).toContain(ADMIN_CONTROL);
+  });
+
+  it("hides them without a cookie or with a wrong one", async () => {
+    expect(await listPage(null, adminEnv)).not.toContain(ADMIN_CONTROL);
+    expect(await listPage("admin_auth=forged", adminEnv)).not.toContain(ADMIN_CONTROL);
+  });
+
+  it("hides them when the password is changed or unset", async () => {
+    const cookie = await loginCookie();
+    const changed = { ...adminEnv, ADMIN_PASSWORD: "other-pw" };
+    expect(await listPage(cookie, changed)).not.toContain(ADMIN_CONTROL);
+    expect(await listPage(cookie, testEnv)).not.toContain(ADMIN_CONTROL);
   });
 });
