@@ -192,7 +192,7 @@ describe("includeClosed query param wiring", () => {
 });
 
 describe("admin controls on GET /", () => {
-  const password = "test-pw";
+  const password = crypto.randomUUID(); // no literal — secret scanners flag one
   const adminEnv: Env = { ...testEnv, ADMIN_PASSWORD: password };
   const ADMIN_CONTROL = 'action="/admin/rules"';
 
@@ -225,7 +225,7 @@ describe("admin controls on GET /", () => {
 
   it("hides them when the password is changed or unset", async () => {
     const cookie = await loginCookie();
-    const changed = { ...adminEnv, ADMIN_PASSWORD: "other-pw" };
+    const changed = { ...adminEnv, ADMIN_PASSWORD: crypto.randomUUID() };
     expect(await listPage(cookie, changed)).not.toContain(ADMIN_CONTROL);
     expect(await listPage(cookie, testEnv)).not.toContain(ADMIN_CONTROL);
   });
