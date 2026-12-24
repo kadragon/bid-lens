@@ -16,7 +16,7 @@ Prefixes: `feat/` `fix/` `refactor/` `test/` `harness/` `docs/`. (AGENTS.md Gold
 Check the objective triggers in the `docs/delegation.md` routing table. If any fires, run exploration before editing. If none fire, go straight to Step 2.
 
 **Step 2 — Sprint Contract**
-Define "done" in concrete, verifiable terms before writing code. Template: `docs/eval-criteria.md` → Sprint Contract. A multi-item sprint keeps it in `tasks.md` while active; a single-item sprint has no `tasks.md` — keep the contract in the session and hand it to `qa-verifier` inline.
+Define "done" in concrete, verifiable terms before writing code. Template: `docs/eval-criteria.md` → Sprint Contract. A multi-item sprint keeps it in `tasks.md` while active; a single-item sprint has no `tasks.md` — keep the contract in the session.
 
 Testing approach depends on what changes (`docs/conventions.md` holds the authoritative TDD rules):
 
@@ -29,18 +29,13 @@ Testing approach depends on what changes (`docs/conventions.md` holds the author
 | Schema                                 | Add a new `migrations/000N_*.sql` (never edit an existing one), verify with `pnpm migrate:local`        |
 
 **Step 3 — Implement**
-For ≤2 files, edit inline. Beyond that, hand a `general-purpose` subagent the Sprint Contract, absolute paths of every in-scope file, and the `pnpm test` command, using the 4-field contract in `docs/delegation.md` → Spawn Prompt Contract. Whoever implements does not verify their own output.
+For ≤2 files, edit inline. Beyond that, hand a `general-purpose` subagent the Sprint Contract, absolute paths of every in-scope file, and the `pnpm test` command, using the 4-field contract in `docs/delegation.md` → Spawn Prompt Contract.
 
-**Step 4 — Post-implementation QA (mandatory)**
-Always spawn the `qa-verifier` agent **separately**. The session or agent that implemented must never verify its own work — no exceptions. Grading is against Sprint Contract criteria; "looks right" is not a verdict.
+**Step 4 — Verification gate**
+Check each Acceptance criterion against command output or a file:line, not an impression. `pnpm typecheck && pnpm lint && pnpm test` must all be green. The lefthook pre-commit hook enforces the same three, so a miss here is caught again at commit time.
 
-On blocking findings: report to the user → fix → re-run `qa-verifier` once. If still blocking after that one retry, stop and report rather than proceeding.
-
-**Step 5 — Verification gate**
-`pnpm typecheck && pnpm lint && pnpm test` must all be green. The lefthook pre-commit hook enforces the same three, so a miss here is caught again at commit time.
-
-**Step 6 — Review and merge**
-Hand off to `Skill(dev:task-review)` — it commits, opens the PR, collects reviews, waits for CI, and merges. Direct pushes to `main` are prohibited in this repo.
+**Step 5 — Review and merge**
+Hand off to the `task-review` skill — it commits, collects independent reviews guided by root `REVIEW.md`, and merges. Direct pushes to `main` are prohibited in this repo.
 
 ## `plan` — Spec Generation
 
@@ -93,7 +88,7 @@ State the question → research or prototype → report options and trade-offs �
 ## Sprint Files
 
 - GitHub issues labeled `task-queue` — queue of work not yet started plus the PR review backlog.
-- `tasks.md` — active Sprint Contract for a multi-item sprint only. Delete the file when the sprint lands. Single-item sprints skip it and pass the contract inline to `qa-verifier`.
+- `tasks.md` — active Sprint Contract for a multi-item sprint only. Delete the file when the sprint lands. Single-item sprints skip it.
 
 `tasks.md` h1 sprint block schema:
 

@@ -11,7 +11,7 @@ Cloudflare Workers (TypeScript, Hono) + D1. Cron UTC 00:00 (KST 09:00). Server-r
 | `docs/conventions.md`   | Before touching filter rules, TS strict, or TDD rules                      |
 | `docs/workflows.md`     | At task start — `code`/`plan`/`draft`/`constrain`/`sweep`/`explore` cycles |
 | `docs/delegation.md`    | Before spawning a subagent — objective triggers, 4-field contract          |
-| `docs/eval-criteria.md` | When writing a Sprint Contract or grading QA                               |
+| `docs/eval-criteria.md` | When writing a Sprint Contract                                             |
 | `docs/runbook.md`       | Build/test/deploy commands, env/secrets, incident response                 |
 | `DESIGN.md`             | Before web UI work — components, colors, typography                        |
 
@@ -53,9 +53,9 @@ See `docs/runbook.md`.
 
 Solo-developed. **Inline is the default** — no standing orchestrator. Objective triggers and the 4-field contract live in `docs/delegation.md`.
 
-**Overrides global `~/.claude/CLAUDE.md` Delegation gate** (10+ files · 3+ independent units · only when asked). This repo spawns at lower thresholds and makes `qa-verifier` mandatory without a user ask. Repo wins — do not re-derive.
+**Overrides global `~/.claude/CLAUDE.md` Delegation gate** (10+ files · 3+ independent units · only when asked). This repo spawns at lower thresholds. Repo wins — do not re-derive.
 
-- **Mandatory (blocking):** always spawn `qa-verifier` after a source edit. Whoever implemented must never verify their own work. The only named role (`.claude/agents/qa-verifier.md`).
+- **Verification:** no standing verifier agent. pre-commit and CI run the checks; `task-review` runs the independent review with root `REVIEW.md`.
 - **Conditional:** first read of a >300 LOC file · touching ≥2 directories · implementing ≥3 files · analyzing >20 lines of output → `general-purpose`.
 - Everything else is inline. Create a dedicated role once the same delegation type recurs 3×.
 

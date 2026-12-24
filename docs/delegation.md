@@ -2,19 +2,9 @@
 
 **Inline is the default.** This repo is solo-developed, ~2,200 LOC of source, one Worker. For most work, delegation costs more than it returns. Delegate only when a trigger below fires.
 
-There is no standing orchestrator or agent team. `qa-verifier` is the only named role; everything else routes to a `general-purpose` subagent.
+There is no standing orchestrator, agent team or named role. Delegated work routes to a `general-purpose` subagent. Independent review happens in `task-review`, guided by root `REVIEW.md`.
 
 ## Routing Table
-
-### Mandatory gate (blocking)
-
-Skipping this is treated as a Golden Principle violation.
-
-| Trigger (objective)            | Delegate to   | Context to pass                                 |
-| ------------------------------ | ------------- | ----------------------------------------------- |
-| After any source edit — always | `qa-verifier` | Changed file list, Sprint Contract, `pnpm test` |
-
-`qa-verifier` **must** be a different instance from whoever implemented. Why this is the harness's only blocking gate: see `docs/eval-criteria.md` → self-evaluation leniency.
 
 ### Conditional gates
 
@@ -60,12 +50,11 @@ Never write a subjective trigger. Agents consistently overestimate their own und
 
 ## Model Selection
 
-| Role                              | Model  | Rationale                                                        |
-| --------------------------------- | ------ | ---------------------------------------------------------------- |
-| `qa-verifier`                     | sonnet | Checking against stated criteria — comparison, not open judgment |
-| Code exploration / summarizing    | sonnet | Search, read, summarize                                          |
-| Implementation                    | sonnet | Pattern-following coding                                         |
-| Root-cause analysis (2nd attempt) | opus   | After simpler approaches have failed                             |
+| Role                              | Model  | Rationale                            |
+| --------------------------------- | ------ | ------------------------------------ |
+| Code exploration / summarizing    | sonnet | Search, read, summarize              |
+| Implementation                    | sonnet | Pattern-following coding             |
+| Root-cause analysis (2nd attempt) | opus   | After simpler approaches have failed |
 
 ## Result Handoff
 
@@ -85,9 +74,7 @@ For a named agent, messaging _is_ the delivery channel. Omit the report-back ins
 
 ## Reusable Roles
 
-`.claude/agents/qa-verifier.md` — the only named role. Claude Code reuses the same file for both subagent and teammate spawns.
-
-`implementer`, `explorer`, and `product-evaluator` role files are **deliberately absent**. The conditional gates above are covered well enough by `general-purpose`, and at this repo's size a dedicated role would rarely fire. Create one when either of these is observed:
+`implementer`, `explorer`, `qa-verifier`, and `product-evaluator` role files are **deliberately absent**. The conditional gates above are covered well enough by `general-purpose`, and at this repo's size a dedicated role would rarely fire. Create one when either of these is observed:
 
 - The same kind of `general-purpose` briefing has been written 3+ times
 - A conditional gate repeatedly fails because the briefing was too thin
