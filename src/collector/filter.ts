@@ -57,20 +57,35 @@ export interface SegmentInfo {
   excluded: boolean;
 }
 
+interface SegmentVerdict {
+  segment: string;
+  /** First matching industryInclude pattern; null when none matches or the group is empty. */
+  includedBy: string | null;
+  /** First matching industryExclude pattern; null when none matches. */
+  excludedBy: string | null;
+  /** Meets the include rule — an empty industryInclude lifts the constraint. */
+  included: boolean;
+}
+
+/** The industry segment rule — single implementation behind explainBid and classifySegments. */
+function judgeSegments(indstrytyNm: string, rules: FilterRules): SegmentVerdict[] {
+  return indstrytyNm.split(",").map((raw) => {
+    const segment = raw.trim();
+    const includedBy = rules.industryInclude.find((kw) => segment.includes(kw)) ?? null;
+    const excludedBy = rules.industryExclude.find((kw) => segment.includes(kw)) ?? null;
+    const included = rules.industryInclude.length === 0 || includedBy !== null;
+    return { segment, includedBy, excludedBy, included };
+  });
+}
+
 /**
- * 업종 문자열을 세그먼트별 분류 — isTargetBid 와 동일 로직, 시각화용.
+ * 업종 문자열을 세그먼트별 분류 — 시각화용 (판정은 judgeSegments 공유).
  * industryInclude 빈 그룹 → matchedBy 항상 null (포함 제약 해제 상태).
  */
 export function classifySegments(indstrytyNm: string, rules: FilterRules): SegmentInfo[] {
-  return indstrytyNm.split(",").map((raw) => {
-    const segment = raw.trim();
-    const isExcluded = rules.industryExclude.some((ex) => segment.includes(ex));
-    if (isExcluded) return { segment, matchedBy: null, excluded: true };
-    const matchedBy =
-      rules.industryInclude.length > 0
-        ? (rules.industryInclude.find((kw) => segment.includes(kw)) ?? null)
-        : null;
-    return { segment, matchedBy, excluded: false };
+  return judgeSegments(indstrytyNm, rules).map(({ segment, includedBy, excludedBy }) => {
+    const excluded = excludedBy !== null;
+    return { segment, matchedBy: excluded ? null : includedBy, excluded };
   });
 }
 
@@ -124,16 +139,10 @@ export function explainBid(item: FilterInput, rules: FilterRules = DEFAULT_RULES
   // (consistent with dmnd/name exclude). Per segment — any segment not excluded passes.
   // Only a segment that met the include rule and was then excluded is reported as industry_exclude.
   let excludedBy: string | null = null;
-  for (const raw of item.bidprcPsblIndstrytyNm.split(",")) {
-    const seg = raw.trim();
-    let matchedBy: string | null = null;
-    if (rules.industryInclude.length > 0) {
-      matchedBy = rules.industryInclude.find((kw) => seg.includes(kw)) ?? null;
-      if (matchedBy === null) continue;
-    }
-    const segExcluded = rules.industryExclude.find((ex) => seg.includes(ex));
-    if (segExcluded === undefined) return { pass: true, rule: null, keyword: matchedBy };
-    excludedBy ??= segExcluded;
+  for (const seg of judgeSegments(item.bidprcPsblIndstrytyNm, rules)) {
+    if (!seg.included) continue;
+    if (seg.excludedBy === null) return { pass: true, rule: null, keyword: seg.includedBy };
+    excludedBy ??= seg.excludedBy;
   }
   return excludedBy === null ? reject("industry_include") : reject("industry_exclude", excludedBy);
 }
