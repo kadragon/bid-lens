@@ -1,18 +1,12 @@
 import { Hono, type HonoRequest } from "hono";
 import { getFilterRules, searchBids } from "../db/repo";
 import type { Env } from "../types";
+import { kstDateIso } from "../util/date";
 import { hasAdminSession } from "./admin-session";
 import { FAVICON_SVG } from "./favicon";
 import { renderPage } from "./render";
 
 export const webRouter = new Hono<{ Bindings: Env }>();
-
-export function getKstToday(): string {
-  const now = new Date();
-  // KST는 UTC+9
-  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
-  return kst.toISOString().split("T")[0] ?? "";
-}
 
 function parseSearchQuery(req: HonoRequest) {
   const includeClosed = req.query("includeClosed");
@@ -23,7 +17,7 @@ function parseSearchQuery(req: HonoRequest) {
     to: req.query("to") ?? "",
     page: Math.max(1, Number(req.query("page") ?? "1")),
     includeClosed: includeClosed === "1" || includeClosed === "true",
-    today: getKstToday(),
+    today: kstDateIso(new Date()),
   };
 }
 
