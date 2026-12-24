@@ -147,13 +147,7 @@ function streamCollectEvents(env: Env, dates: string[]): Response {
 
       write({ type: "start", totalDays: dates.length });
       try {
-        const results = await collectBidDates(
-          env.DB,
-          { proxyUrl: env.OPEN_DATA_API_PROXY_URL, apiKey: env.OPEN_DATA_X_API_KEY },
-          dates,
-          "[admin]",
-          write,
-        );
+        const results = await collectBidDates(env, dates, "[admin]", write);
         const totals = results.reduce(
           (acc, result) => ({
             fetched: acc.fetched + result.fetched,
@@ -230,12 +224,7 @@ adminRouter.post("/collect-day", async (c) => {
   const date = normalizeCollectDate(rawDate);
   if (date === null) return c.text("invalid date", 400);
 
-  const [result] = await collectBidDates(
-    c.env.DB,
-    { proxyUrl: c.env.OPEN_DATA_API_PROXY_URL, apiKey: c.env.OPEN_DATA_X_API_KEY },
-    [date],
-    "[admin]",
-  );
+  const [result] = await collectBidDates(c.env, [date], "[admin]");
   if (!result) return c.text("collection failed", 500);
   if (result.error) return c.text(result.error, 502);
 

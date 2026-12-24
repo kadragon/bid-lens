@@ -306,6 +306,34 @@ describe("admin daily collection", () => {
     expect(row?.bid_ntce_nm).toBe("new title");
   });
 
+  it.each([
+    ["/collect-day", { date: "2026-05-01" }],
+    ["/collect", { startDate: "2026-05-01" }],
+  ])("POST %s calls the configured KONEPS proxy with its key", async (path, data) => {
+    const apiKey = crypto.randomUUID();
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({
+        response: {
+          header: { resultCode: "00", resultMsg: "OK" },
+          body: { items: [], numOfRows: 1, pageNo: 1, totalCount: 0 },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await adminRouter.request(path, form(data), {
+      ...testEnv,
+      OPEN_DATA_API_PROXY_URL: "https://proxy.example",
+      OPEN_DATA_X_API_KEY: apiKey,
+    });
+    await res.arrayBuffer();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toMatch(/^https:\/\/proxy\.example\/PubDataOpnStdService\//);
+    expect(new Headers(init?.headers).get("x-api-key")).toBe(apiKey);
+  });
+
   it("POST /collect rejects reversed ranges", async () => {
     const res = await adminRouter.request(
       "/collect",
