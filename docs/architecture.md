@@ -41,7 +41,7 @@ src/
 `client.ts` paginated fetch → only items passing `filter.isTargetBid` → `repo.upsert` (duplicate PKs ignored) → `bids_fts` virtual table synced automatically by triggers.
 
 **Search (`fetch`):**
-`routes.ts` passes query parameters to `repo`, which selects the latest revision per notice with a window function and matches escaped `LIKE` substrings in title and institution names. The HTML route requests recovery to the last available page for stale page links. The results include revision history for HTML badges and JSON clients.
+`routes.ts` passes query parameters to `repo`, which selects the latest revision per notice with a window function and matches literal substrings (ASCII case ignored) in title and institution names. The HTML route requests recovery to the last available page for stale page links. The results include revision history for HTML badges and JSON clients.
 
 ## D1 Schema
 

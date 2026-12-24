@@ -54,9 +54,12 @@ function parseAmount(v: string): number | null {
   return Number.isNaN(n) || n === 0 ? null : n;
 }
 
-/** LIKE 메타문자(\ % _)를 이스케이프 — 사용자 입력을 리터럴로 매칭. `ESCAPE '\'` 절과 함께 사용. */
-function escapeLike(v: string): string {
-  return v.replace(/[\\%_]/g, "\\$&");
+/**
+ * Condition for a literal substring match on a bound word. Not LIKE: D1 rejects a pattern over 50
+ * bytes, which is 17 Korean characters. `lower()` folds ASCII only, the same case rule as LIKE.
+ */
+function containsWord(column: "bid_ntce_nm" | "dmnd_instt_nm"): string {
+  return `instr(lower(${column}), lower(?)) > 0`;
 }
 
 /**
@@ -144,15 +147,15 @@ export async function searchBids(db: D1Database, params: SearchParams): Promise<
 
   if (params.q) {
     for (const token of searchWords(params.q)) {
-      conditions.push("bid_ntce_nm LIKE ? ESCAPE '\\'");
-      bindings.push(`%${escapeLike(token)}%`);
+      conditions.push(containsWord("bid_ntce_nm"));
+      bindings.push(token);
     }
   }
   if (params.dmnd) {
     // Institution searches need substring matches inside a single FTS token.
     for (const token of searchWords(params.dmnd)) {
-      conditions.push("dmnd_instt_nm LIKE ? ESCAPE '\\'");
-      bindings.push(`%${escapeLike(token)}%`);
+      conditions.push(containsWord("dmnd_instt_nm"));
+      bindings.push(token);
     }
   }
   if (params.from) {
@@ -171,7 +174,7 @@ export async function searchBids(db: D1Database, params: SearchParams): Promise<
     bindings.push(params.today);
 
     // 마감/취소 상태 공고 제외 — 미래 마감일이어도 상태가 종료면 노출 대상 아님.
-    // 키워드는 고정 내부 상수라 LIKE 메타문자 없음 → escapeLike/ESCAPE 불필요.
+    // 키워드는 고정 내부 상수라 LIKE 메타문자 없음 → ESCAPE 불필요.
     const statusNotLike = CLOSED_STATUS_KEYWORDS.map(() => "bid_ntce_sttus_nm NOT LIKE ?").join(
       " AND ",
     );

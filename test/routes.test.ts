@@ -197,6 +197,43 @@ describe("search with very many words", () => {
   });
 });
 
+// D1 rejects a LIKE pattern over 50 bytes, which is 17 Korean characters between two `%`.
+describe("search with a very long word", () => {
+  const korean = "차세대통합정보시스템구축및운영유지관리용역";
+  const mixed = `${korean}_100%\\ERP`;
+
+  it.each([
+    ["q", korean, korean, korean.replace("용역", "사업")],
+    ["dmnd", korean, korean, korean.replace("용역", "사업")],
+    // The near miss would match if `_` were a wildcard.
+    ["q with symbols and other ASCII case", mixed, mixed.toLowerCase(), mixed.replace("_", "X")],
+    ["dmnd with symbols and other ASCII case", mixed, mixed.toLowerCase(), mixed.replace("_", "X")],
+  ])("finds the notice containing a long %s", async (label, stored, word, nearMiss) => {
+    const field = label.startsWith("q") ? "q" : "dmnd";
+    const text = (value: string) => (field === "q" ? { bidNtceNm: value } : { dmndInsttNm: value });
+    await upsertBids(env.DB, [
+      bid({ bidNtceNo: "match", ...text(`2026 ${stored} 공고`) }),
+      bid({ bidNtceNo: "near-miss", ...text(nearMiss) }),
+    ]);
+    const query = new URLSearchParams({ [field]: word });
+
+    const html = await webRouter.request(`/?${query}`, {}, testEnv);
+    expect(html.status).toBe(200);
+
+    const json = await webRouter.request(`/api/bids?${query}`, {}, testEnv);
+    expect(json.status).toBe(200);
+    expect(await json.json()).toMatchObject({ rows: [{ bid_ntce_no: "match" }], total: 1 });
+  });
+
+  it("ignores ASCII case for a short word", async () => {
+    await upsertBids(env.DB, [bid({ bidNtceNo: "match", bidNtceNm: "대학 ERP 구축" })]);
+
+    const res = await webRouter.request("/api/bids?q=erp", {}, testEnv);
+
+    expect(await res.json()).toMatchObject({ rows: [{ bid_ntce_no: "match" }], total: 1 });
+  });
+});
+
 // Route-level guard: the includeClosed wiring is what commit 704eada silently deleted.
 // repo.test.ts covers the SQL and render.test.ts the markup — only these assert that the
 // query param actually reaches searchBids, so a repeat deletion cannot pass a green suite.
