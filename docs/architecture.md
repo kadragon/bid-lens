@@ -27,6 +27,8 @@ src/
     admin-session.ts #  Admin session cookie and password check, shared by routes.ts and admin.ts
     render-admin.ts #   Admin HTML templates
     favicon.ts      #   Inline favicon SVG constant
+  util/
+    date.ts         #   kstDateIso — the only place KST "today" is computed
 ```
 
 **Dependency direction:** `index` → {`collector`, `db`, `web`}. `web` → `db` (search). `collector` → `db` (upsert). `filter.ts` is pure — it imports no other module, which keeps it trivially testable. It is consumed by `collector/collect.ts`, `db/repo.ts`, and `web/render.ts`, so its exported signatures (`isTargetBid`, `classifySegments`, `DEFAULT_RULES`, `FilterRules`, `RULE_TYPES`) are a shared contract.

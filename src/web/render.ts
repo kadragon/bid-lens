@@ -1,5 +1,6 @@
 import { classifySegments, type FilterRules } from "../collector/filter";
 import { type BidRow, CLOSED_STATUS_KEYWORDS, type SearchResult } from "../db/repo";
+import { kstDateIso } from "../util/date";
 
 /** 배정예산(원) → X.X억원 */
 export function formatAmount(amount: number | null): string {
@@ -47,8 +48,7 @@ export function renderStatusBadge(
   today?: string,
 ): string {
   if (!status) return "";
-  const refToday =
-    today ?? new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().split("T")[0] ?? "";
+  const refToday = today ?? kstDateIso(new Date());
   let cls = "badge-default";
 
   const isExpired = closeDate && closeDate !== "" && closeDate < refToday;
