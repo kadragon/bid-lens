@@ -39,7 +39,7 @@ Full strict mode plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes
 
 Every query belongs in `src/db/repo.ts`. Routes and the collector go through repo functions. Always use bound parameters — never string interpolation (SQL injection).
 
-- **Hybrid FTS5 search:** when using FTS5 `MATCH`, AND it together with a SQL `LIKE` filter. The hybrid preserves literal matching accuracy for special characters such as `%`, `_`, and `"`.
+- **Substring search uses escaped `LIKE` only:** never AND an FTS5 `MATCH` into title or institution search. `MATCH` finds token prefixes only, so it drops rows whose match sits inside a token (#83, #86).
 - **Single latest revision:** to surface one row per notice number (`bid_ntce_no`) without duplicates, use `ROW_NUMBER() OVER (PARTITION BY bid_ntce_no ORDER BY bid_ntce_ord DESC)`.
 
 ## Date Column Format
