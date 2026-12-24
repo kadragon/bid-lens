@@ -120,6 +120,41 @@ describe("search pagination", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ rows: [], total: 1, page: 2 });
   });
+
+  // 1e300 is an integer to JS but too large for SQLite's OFFSET.
+  it.each(["abc", "1.01", "1e300"])("falls back to page 1 when page=%s", async (page) => {
+    await upsertBids(env.DB, [bid({ bidNtceNo: "open", bidNtceNm: "정상공고XYZ" })]);
+
+    const html = await webRouter.request(`/?page=${page}`, {}, testEnv);
+    expect(html.status).toBe(200);
+    expect(await html.text()).toContain("정상공고XYZ");
+
+    const json = await webRouter.request(`/api/bids?page=${page}`, {}, testEnv);
+    expect(json.status).toBe(200);
+    expect(await json.json()).toMatchObject({ rows: [{ bid_ntce_no: "open" }], page: 1 });
+  });
+
+  it.each(["abc", "1.5"])("falls back to 20 rows when pageSize=%s", async (pageSize) => {
+    const res = await webRouter.request(`/api/bids?pageSize=${pageSize}`, {}, testEnv);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ page: 1, pageSize: 20 });
+  });
+
+  it("answers an empty page for the largest page and pageSize", async () => {
+    const page = Number.MAX_SAFE_INTEGER;
+    const res = await webRouter.request(`/api/bids?page=${page}&pageSize=100`, {}, testEnv);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ rows: [], page });
+  });
+
+  it("still clamps out-of-range integers", async () => {
+    const res = await webRouter.request("/api/bids?page=-3&pageSize=500", {}, testEnv);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ page: 1, pageSize: 100 });
+  });
 });
 
 // Route-level guard: the includeClosed wiring is what commit 704eada silently deleted.

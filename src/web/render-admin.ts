@@ -158,7 +158,6 @@ export function renderAdminPage(
     .progress-log .running { color: var(--info); }
     .progress-log .error { color: var(--danger); }
     .progress-log .muted { color: var(--muted); }
-    }
     .group h2 { font-size: 16px; font-weight: 500; color: var(--ink); margin: 0 0 4px; }
     .group h2 code { font-size: 12px; color: var(--muted); font-weight: 400; }
     .hint { font-size: 12px; color: var(--muted); margin: 0 0 16px; }
