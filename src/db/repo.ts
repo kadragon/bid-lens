@@ -1,4 +1,4 @@
-import { DEFAULT_RULES, type FilterRules, RULE_TYPES, type RuleType } from "../collector/filter";
+import { DEFAULT_RULES, type FilterRules, groupRules, isRuleType } from "../collector/filter";
 import type { BidItem } from "../collector/types";
 
 export interface BidRow {
@@ -243,19 +243,6 @@ export interface FilterRuleRow {
   created_at: string;
 }
 
-const RULE_TYPE_TO_KEY: Record<RuleType, keyof FilterRules> = {
-  dmnd_include: "dmndInclude",
-  dmnd_exclude: "dmndExclude",
-  bsns_div_equals: "bsnsDivEquals",
-  name_exclude: "nameExclude",
-  industry_include: "industryInclude",
-  industry_exclude: "industryExclude",
-};
-
-function isRuleType(v: string): v is RuleType {
-  return (RULE_TYPES as readonly string[]).includes(v);
-}
-
 /**
  * 활성(enabled=1) 규칙을 그룹핑해 FilterRules 반환.
  * 활성 규칙 0건(미시드 또는 전체 비활성) → DEFAULT_RULES 폴백 (fail-safe).
@@ -268,18 +255,7 @@ export async function getFilterRules(db: D1Database): Promise<FilterRules> {
   // 참조 반환 시 호출부 mutation 이 전역 상수 오염 → 복제.
   if (res.results.length === 0) return structuredClone(DEFAULT_RULES);
 
-  const rules: FilterRules = {
-    dmndInclude: [],
-    dmndExclude: [],
-    bsnsDivEquals: [],
-    nameExclude: [],
-    industryInclude: [],
-    industryExclude: [],
-  };
-  for (const row of res.results) {
-    if (isRuleType(row.rule_type)) rules[RULE_TYPE_TO_KEY[row.rule_type]].push(row.pattern);
-  }
-  return rules;
+  return groupRules(res.results);
 }
 
 /** 어드민용 — 비활성 포함 전체 규칙 (rule_type, id 순). */

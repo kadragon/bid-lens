@@ -15,12 +15,7 @@ export default {
 
   async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
     console.log("[scheduled] 수집 시작");
-    const results = await collectBidDates(
-      env.DB,
-      { proxyUrl: env.OPEN_DATA_API_PROXY_URL, apiKey: env.OPEN_DATA_X_API_KEY },
-      getQueryDates(2),
-      "[scheduled]",
-    );
+    const results = await collectBidDates(env, getQueryDates(2), "[scheduled]");
     const totalUpserted = results.reduce((sum, result) => sum + result.upserted, 0);
 
     console.log(`[scheduled] 완료: 총 ${totalUpserted}건 upsert`);

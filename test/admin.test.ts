@@ -64,6 +64,19 @@ describe("admin auth", () => {
     expect(depth).toBe(0);
   });
 
+  it("shows one section per rule type, in a fixed order", () => {
+    const types = [...renderAdminPage([]).matchAll(/name="rule_type" value="([^"]+)"/g)];
+
+    expect(types.map((match) => match[1])).toEqual([
+      "dmnd_include",
+      "dmnd_exclude",
+      "bsns_div_equals",
+      "name_exclude",
+      "industry_include",
+      "industry_exclude",
+    ]);
+  });
+
   it("returns 401 for GET /admin without auth header", async () => {
     const res = await adminRouter.request("/", {}, testEnv);
     expect(res.status).toBe(401);
@@ -291,6 +304,34 @@ describe("admin daily collection", () => {
       .bind("manual-1")
       .first<{ bid_ntce_nm: string }>();
     expect(row?.bid_ntce_nm).toBe("new title");
+  });
+
+  it.each([
+    ["/collect-day", { date: "2026-05-01" }],
+    ["/collect", { startDate: "2026-05-01" }],
+  ])("POST %s calls the configured KONEPS proxy with its key", async (path, data) => {
+    const apiKey = crypto.randomUUID();
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({
+        response: {
+          header: { resultCode: "00", resultMsg: "OK" },
+          body: { items: [], numOfRows: 1, pageNo: 1, totalCount: 0 },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await adminRouter.request(path, form(data), {
+      ...testEnv,
+      OPEN_DATA_API_PROXY_URL: "https://proxy.example",
+      OPEN_DATA_X_API_KEY: apiKey,
+    });
+    await res.arrayBuffer();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toMatch(/^https:\/\/proxy\.example\/PubDataOpnStdService\//);
+    expect(new Headers(init?.headers).get("x-api-key")).toBe(apiKey);
   });
 
   it("POST /collect rejects reversed ranges", async () => {

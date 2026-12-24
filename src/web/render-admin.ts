@@ -1,36 +1,33 @@
+import type { RuleType } from "../collector/filter";
 import type { FilterRuleRow } from "../db/repo";
 import { escapeHtml } from "./render";
 
-interface RuleGroup {
-  type: string;
+interface RuleSection {
   label: string;
   hint: string;
 }
 
-const RULE_GROUPS: readonly RuleGroup[] = [
-  {
-    type: "dmnd_include",
+/** Admin sections in display order. A rule type without a section does not compile. */
+const RULE_SECTIONS: Record<RuleType, RuleSection> = {
+  dmnd_include: {
     label: "수요기관 포함",
     hint: "수요기관명에 이 단어가 있어야 통과 (그룹 내 OR · 빈 그룹이면 제약 해제)",
   },
-  { type: "dmnd_exclude", label: "수요기관 제외", hint: "수요기관명에 이 단어가 있으면 제외" },
-  {
-    type: "bsns_div_equals",
+  dmnd_exclude: { label: "수요기관 제외", hint: "수요기관명에 이 단어가 있으면 제외" },
+  bsns_div_equals: {
     label: "업무구분 일치",
     hint: "업무구분이 이 값과 정확히 일치해야 통과 (빈 그룹이면 제약 해제)",
   },
-  { type: "name_exclude", label: "공고명 제외", hint: "공고명에 이 단어가 있으면 제외" },
-  {
-    type: "industry_include",
+  name_exclude: { label: "공고명 제외", hint: "공고명에 이 단어가 있으면 제외" },
+  industry_include: {
     label: "업종 포함",
     hint: "업종 세그먼트에 이 단어가 있어야 통과 (그룹 내 OR · 빈 그룹이면 제약 해제)",
   },
-  {
-    type: "industry_exclude",
+  industry_exclude: {
     label: "업종 제외",
     hint: "업종 세그먼트에 이 단어가 있으면 해당 세그먼트 탈락",
   },
-] as const;
+};
 
 function renderRule(rule: FilterRuleRow): string {
   const enabled = rule.enabled === 1;
@@ -61,18 +58,18 @@ function renderCollectSummary(summary: AdminCollectSummary | undefined): string 
   return `<p class="collect-result">수집 완료: ${escapeHtml(summary.date)} · 전체 ${summary.fetched.toLocaleString("ko-KR")}건 · 필터 후 ${summary.filtered.toLocaleString("ko-KR")}건 · 저장 ${summary.upserted.toLocaleString("ko-KR")}건</p>`;
 }
 
-function renderGroup(group: RuleGroup, rules: FilterRuleRow[]): string {
+function renderGroup(type: string, section: RuleSection, rules: FilterRuleRow[]): string {
   const items =
     rules.length > 0
       ? `<ul class="rules">${rules.map(renderRule).join("\n")}</ul>`
       : '<p class="empty">규칙 없음 — 이 조건은 비활성</p>';
 
   return `<section class="group">
-  <h2>${escapeHtml(group.label)} <code>${escapeHtml(group.type)}</code></h2>
-  <p class="hint">${escapeHtml(group.hint)}</p>
+  <h2>${escapeHtml(section.label)} <code>${escapeHtml(type)}</code></h2>
+  <p class="hint">${escapeHtml(section.hint)}</p>
   ${items}
   <form method="POST" action="/admin/rules" class="add">
-    <input type="hidden" name="rule_type" value="${escapeHtml(group.type)}" />
+    <input type="hidden" name="rule_type" value="${escapeHtml(type)}" />
     <input name="pattern" type="text" placeholder="패턴 추가" required />
     <button type="submit" class="btn-primary">추가</button>
   </form>
@@ -83,12 +80,15 @@ export function renderAdminPage(
   rules: FilterRuleRow[],
   collectSummary?: AdminCollectSummary,
 ): string {
-  const sections = RULE_GROUPS.map((g) =>
-    renderGroup(
-      g,
-      rules.filter((r) => r.rule_type === g.type),
-    ),
-  ).join("\n");
+  const sections = Object.entries(RULE_SECTIONS)
+    .map(([type, section]) =>
+      renderGroup(
+        type,
+        section,
+        rules.filter((r) => r.rule_type === type),
+      ),
+    )
+    .join("\n");
 
   return `<!DOCTYPE html>
 <html lang="ko">

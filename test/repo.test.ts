@@ -267,6 +267,24 @@ describe("filter_rules CRUD", () => {
     expect(r.dmndExclude).toEqual([]);
   });
 
+  it("puts each rule type in its own group", async () => {
+    await addFilterRule(env.DB, "dmnd_include", "a");
+    await addFilterRule(env.DB, "dmnd_exclude", "b");
+    await addFilterRule(env.DB, "bsns_div_equals", "c");
+    await addFilterRule(env.DB, "name_exclude", "d");
+    await addFilterRule(env.DB, "industry_include", "e");
+    await addFilterRule(env.DB, "industry_exclude", "f");
+
+    expect(await getFilterRules(env.DB)).toEqual({
+      dmndInclude: ["a"],
+      dmndExclude: ["b"],
+      bsnsDivEquals: ["c"],
+      nameExclude: ["d"],
+      industryInclude: ["e"],
+      industryExclude: ["f"],
+    });
+  });
+
   it("omits disabled rules", async () => {
     await addFilterRule(env.DB, "dmnd_include", "대학");
     await addFilterRule(env.DB, "dmnd_exclude", "병원");

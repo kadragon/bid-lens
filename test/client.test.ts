@@ -121,3 +121,117 @@ describe("fetchBids attachment merge", () => {
     expect(String(fetchMock.mock.calls[2]?.[0])).toContain("BidPublicInfoService");
   });
 });
+
+describe("fetchBids paging", () => {
+  const STANDARD = "/PubDataOpnStdService/getDataSetOpnStdBidPblancInfo";
+  const SERVICE = "/BidPublicInfoService/getBidPblancListInfoServc";
+  const config = { proxyUrl: "https://proxy.example", apiKey: "test-key" };
+
+  /** Fake KONEPS proxy: answers from `pages` by path and page number, and records each request. */
+  function stubKoneps(feeds: Record<string, { totalCount: number; pages: unknown[] }>): string[] {
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", async (input: string) => {
+      const url = new URL(input);
+      requests.push(`${url.pathname}${url.search}`);
+      const feed = feeds[url.pathname];
+      if (!feed) return new Response("down", { status: 503 });
+      const preflight = url.searchParams.get("numOfRows") === "1";
+      const items = preflight ? [] : feed.pages[Number(url.searchParams.get("pageNo")) - 1];
+      return Response.json({
+        response: {
+          header: { resultCode: "00", resultMsg: "OK" },
+          body: { items, numOfRows: 500, pageNo: 1, totalCount: feed.totalCount },
+        },
+      });
+    });
+    return requests;
+  }
+
+  it("reads every page of both feeds and reports progress after each bid page", async () => {
+    const requests = stubKoneps({
+      [STANDARD]: {
+        totalCount: 1001,
+        pages: [
+          [{ bidNtceNo: "a", bidNtceOrd: "00" }],
+          "", // KONEPS answers an empty page with a string
+          [{ bidNtceNo: "b", bidNtceOrd: "01" }],
+        ],
+      },
+      [SERVICE]: {
+        totalCount: 501,
+        pages: [
+          null,
+          [
+            {
+              bidNtceNo: "b",
+              bidNtceOrd: "01",
+              ntceSpecFileNm1: "제안요청서.hwp",
+              ntceSpecDocUrl1: "https://example.com/b",
+            },
+          ],
+        ],
+      },
+    });
+    const progress: unknown[] = [];
+
+    const bids = await fetchBids(config, "202605010000", "202605012359", (event) => {
+      progress.push(event);
+    });
+
+    expect(bids).toEqual([
+      { bidNtceNo: "a", bidNtceOrd: "00" },
+      {
+        bidNtceNo: "b",
+        bidNtceOrd: "01",
+        proposalRequestFileNm: "제안요청서.hwp",
+        proposalRequestUrl: "https://example.com/b",
+      },
+    ]);
+    expect(progress).toEqual([
+      { page: 0, totalPages: 3, fetched: 0, totalCount: 1001 },
+      { page: 1, totalPages: 3, fetched: 1, totalCount: 1001 },
+      { page: 2, totalPages: 3, fetched: 1, totalCount: 1001 },
+      { page: 3, totalPages: 3, fetched: 2, totalCount: 1001 },
+    ]);
+    const standard = `${STANDARD}?bidNtceBgnDt=202605010000&bidNtceEndDt=202605012359`;
+    const service = `${SERVICE}?inqryDiv=1&inqryBgnDt=202605010000&inqryEndDt=202605012359`;
+    expect(requests).toEqual([
+      `${standard}&numOfRows=1&pageNo=1&type=json`,
+      `${standard}&numOfRows=500&pageNo=1&type=json`,
+      `${standard}&numOfRows=500&pageNo=2&type=json`,
+      `${standard}&numOfRows=500&pageNo=3&type=json`,
+      `${service}&numOfRows=1&pageNo=1&type=json`,
+      `${service}&numOfRows=500&pageNo=1&type=json`,
+      `${service}&numOfRows=500&pageNo=2&type=json`,
+    ]);
+  });
+
+  it("stops after the preflight when the day has no bids", async () => {
+    const requests = stubKoneps({ [STANDARD]: { totalCount: 0, pages: [] } });
+    const progress: unknown[] = [];
+
+    const bids = await fetchBids(config, "202605010000", "202605012359", (event) => {
+      progress.push(event);
+    });
+
+    expect(bids).toEqual([]);
+    expect(progress).toEqual([{ page: 0, totalPages: 0, fetched: 0, totalCount: 0 }]);
+    expect(requests).toHaveLength(1);
+  });
+
+  it("fails on an item list of unknown shape instead of reporting no bids", async () => {
+    stubKoneps({ [STANDARD]: { totalCount: 1, pages: [{ item: { bidNtceNo: "a" } }] } });
+
+    await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toThrow(TypeError);
+  });
+
+  it("keeps the bids when the attachment feed fails", async () => {
+    stubKoneps({
+      [STANDARD]: { totalCount: 1, pages: [[{ bidNtceNo: "a", bidNtceOrd: "00" }]] },
+    });
+
+    expect(await fetchBids(config, "202605010000", "202605012359")).toEqual([
+      { bidNtceNo: "a", bidNtceOrd: "00" },
+    ]);
+  });
+});

@@ -5,6 +5,7 @@ import {
   DEFAULT_RULES,
   explainBid,
   type FilterRules,
+  groupRules,
   isTargetBid,
   parseFilterInputs,
   parseFilterRules,
@@ -391,6 +392,25 @@ describe("filter samples fixture", () => {
     expect(result.newlyExcluded).toEqual([]);
     expect(result.newlyIncluded).toEqual([]);
     expect(result.unchanged).toBe(sampleBids.length);
+  });
+});
+
+describe("groupRules", () => {
+  it("keeps row order within a group and ignores unknown types", () => {
+    const rows = [
+      { rule_type: "industry_include", pattern: "b" },
+      { rule_type: "retired_type", pattern: "x" },
+      { rule_type: "industry_include", pattern: "a" },
+    ];
+
+    expect(groupRules(rows)).toEqual({
+      dmndInclude: [],
+      dmndExclude: [],
+      bsnsDivEquals: [],
+      nameExclude: [],
+      industryInclude: ["b", "a"],
+      industryExclude: [],
+    });
   });
 });
 

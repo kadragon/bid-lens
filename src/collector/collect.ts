@@ -1,5 +1,6 @@
 import { getFilterRules, upsertBids } from "../db/repo";
-import { type BidClientConfig, fetchBids } from "./client";
+import type { Env } from "../types";
+import { fetchBids } from "./client";
 import { DEFAULT_RULES, isTargetBid } from "./filter";
 
 const MAX_COLLECT_RANGE_DAYS = 7;
@@ -62,14 +63,15 @@ export function collectDateRange(
   return dates;
 }
 
+/** Collect each date (YYYYMMDD) into env.DB. A failed day is reported in its result, not thrown. */
 export async function collectBidDates(
-  db: D1Database,
-  config: BidClientConfig,
+  env: Env,
   dates: string[],
   logPrefix: string,
   onProgress?: (event: CollectProgressEvent) => void | Promise<void>,
 ): Promise<CollectDayResult[]> {
-  const rules = await getFilterRules(db).catch((err) => {
+  const config = { proxyUrl: env.OPEN_DATA_API_PROXY_URL, apiKey: env.OPEN_DATA_X_API_KEY };
+  const rules = await getFilterRules(env.DB).catch((err) => {
     console.error(`${logPrefix} 필터 규칙 로드 실패 — DEFAULT_RULES 사용:`, err);
     return structuredClone(DEFAULT_RULES);
   });
@@ -89,7 +91,7 @@ export async function collectBidDates(
       const filtered = allItems.filter((item) => isTargetBid(item, rules));
       console.log(`${logPrefix} ${date}: 전체 ${allItems.length}건 → 필터 후 ${filtered.length}건`);
 
-      const upserted = filtered.length > 0 ? await upsertBids(db, filtered) : 0;
+      const upserted = filtered.length > 0 ? await upsertBids(env.DB, filtered) : 0;
       if (filtered.length > 0) console.log(`${logPrefix} ${date}: ${upserted}건 upsert`);
       const result = { date, fetched: allItems.length, filtered: filtered.length, upserted };
       results.push(result);
