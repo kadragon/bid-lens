@@ -73,65 +73,69 @@ function searchWords(v: string): string[] {
   return v.trim().split(/\s+/).filter(Boolean).slice(0, MAX_WORDS_PER_FIELD);
 }
 
+/** Columns of `bids`. `history_ords` is computed by searchBids, not stored. */
+type BidColumn = Exclude<keyof BidRow, "history_ords">;
+
+/**
+ * Each stored column and the value it takes from a collected notice, the only place that pairs them.
+ * A column added to BidRow does not compile until it has a value here.
+ */
+const BID_COLUMN_VALUES: Record<
+  BidColumn,
+  (item: BidItem, collectedAt: string) => string | number | null
+> = {
+  bid_ntce_no: (item) => item.bidNtceNo,
+  bid_ntce_ord: (item) => item.bidNtceOrd,
+  bid_ntce_nm: (item) => item.bidNtceNm,
+  bid_ntce_sttus_nm: (item) => item.bidNtceSttusNm,
+  bid_ntce_date: (item) => item.bidNtceDate,
+  bsns_div_nm: (item) => item.bsnsDivNm,
+  ntce_instt_nm: (item) => item.ntceInsttNm,
+  dmnd_instt_nm: (item) => item.dmndInsttNm,
+  cntrct_cncls_mthd_nm: (item) => item.cntrctCnclsMthdNm,
+  bid_clse_date: (item) => item.bidClseDate,
+  bid_clse_tm: (item) => item.bidClseTm,
+  openg_date: (item) => item.opengDate,
+  openg_tm: (item) => item.opengTm,
+  asign_bdgt_amt: (item) => parseAmount(item.asignBdgtAmt),
+  presmpt_prce: (item) => parseAmount(item.presmptPrce),
+  bidprc_psbl_indstryty_nm: (item) => item.bidprcPsblIndstrytyNm,
+  bid_ntce_url: (item) => item.bidNtceUrl,
+  proposal_request_file_nm: (item) => item.proposalRequestFileNm ?? null,
+  proposal_request_url: (item) => item.proposalRequestUrl ?? null,
+  collected_at: (_item, collectedAt) => collectedAt,
+};
+
+const BID_COLUMNS = Object.keys(BID_COLUMN_VALUES) as BidColumn[];
+const BID_KEY: readonly BidColumn[] = ["bid_ntce_no", "bid_ntce_ord"];
+/** Kept when a later collection has no value: the attachment feed can fail while the bids arrive. */
+const KEPT_WHEN_MISSING: readonly BidColumn[] = [
+  "proposal_request_file_nm",
+  "proposal_request_url",
+];
+
+// Built from the constant column names above only; every value is a bound parameter.
+const UPSERT_BID_SQL = `
+  INSERT INTO bids (${BID_COLUMNS.join(", ")})
+  VALUES (${BID_COLUMNS.map(() => "?").join(", ")})
+  ON CONFLICT(${BID_KEY.join(", ")}) DO UPDATE SET
+  ${BID_COLUMNS.filter((column) => !BID_KEY.includes(column))
+    .map((column) =>
+      KEPT_WHEN_MISSING.includes(column)
+        ? `${column} = COALESCE(excluded.${column}, bids.${column})`
+        : `${column} = excluded.${column}`,
+    )
+    .join(", ")}
+`.trim();
+
 export async function upsertBids(db: D1Database, items: BidItem[]): Promise<number> {
   if (items.length === 0) return 0;
-
-  const sql = `
-    INSERT INTO bids (
-      bid_ntce_no, bid_ntce_ord, bid_ntce_nm, bid_ntce_sttus_nm,
-      bid_ntce_date, bsns_div_nm, ntce_instt_nm, dmnd_instt_nm,
-      cntrct_cncls_mthd_nm, bid_clse_date, bid_clse_tm,
-      openg_date, openg_tm, asign_bdgt_amt, presmpt_prce,
-      bidprc_psbl_indstryty_nm, bid_ntce_url, proposal_request_file_nm,
-      proposal_request_url, collected_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(bid_ntce_no, bid_ntce_ord) DO UPDATE SET
-      bid_ntce_nm = excluded.bid_ntce_nm,
-      bid_ntce_sttus_nm = excluded.bid_ntce_sttus_nm,
-      bid_ntce_date = excluded.bid_ntce_date,
-      bsns_div_nm = excluded.bsns_div_nm,
-      ntce_instt_nm = excluded.ntce_instt_nm,
-      dmnd_instt_nm = excluded.dmnd_instt_nm,
-      cntrct_cncls_mthd_nm = excluded.cntrct_cncls_mthd_nm,
-      bid_clse_date = excluded.bid_clse_date,
-      bid_clse_tm = excluded.bid_clse_tm,
-      openg_date = excluded.openg_date,
-      openg_tm = excluded.openg_tm,
-      asign_bdgt_amt = excluded.asign_bdgt_amt,
-      presmpt_prce = excluded.presmpt_prce,
-      bidprc_psbl_indstryty_nm = excluded.bidprc_psbl_indstryty_nm,
-      bid_ntce_url = excluded.bid_ntce_url,
-      proposal_request_file_nm = COALESCE(excluded.proposal_request_file_nm, bids.proposal_request_file_nm),
-      proposal_request_url = COALESCE(excluded.proposal_request_url, bids.proposal_request_url),
-      collected_at = excluded.collected_at
-  `.trim();
 
   const now = new Date().toISOString();
   const stmts = items.map((item) =>
     db
-      .prepare(sql)
-      .bind(
-        item.bidNtceNo,
-        item.bidNtceOrd,
-        item.bidNtceNm,
-        item.bidNtceSttusNm,
-        item.bidNtceDate,
-        item.bsnsDivNm,
-        item.ntceInsttNm,
-        item.dmndInsttNm,
-        item.cntrctCnclsMthdNm,
-        item.bidClseDate,
-        item.bidClseTm,
-        item.opengDate,
-        item.opengTm,
-        parseAmount(item.asignBdgtAmt),
-        parseAmount(item.presmptPrce),
-        item.bidprcPsblIndstrytyNm,
-        item.bidNtceUrl,
-        item.proposalRequestFileNm ?? null,
-        item.proposalRequestUrl ?? null,
-        now,
-      ),
+      .prepare(UPSERT_BID_SQL)
+      .bind(...BID_COLUMNS.map((column) => BID_COLUMN_VALUES[column](item, now))),
   );
 
   await db.batch(stmts);
