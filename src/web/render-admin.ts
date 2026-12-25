@@ -46,18 +46,6 @@ function renderRule(rule: FilterRuleRow): string {
 </li>`;
 }
 
-export interface AdminCollectSummary {
-  date: string;
-  fetched: number;
-  filtered: number;
-  upserted: number;
-}
-
-function renderCollectSummary(summary: AdminCollectSummary | undefined): string {
-  if (!summary) return "";
-  return `<p class="collect-result">수집 완료: ${escapeHtml(summary.date)} · 전체 ${summary.fetched.toLocaleString("ko-KR")}건 · 필터 후 ${summary.filtered.toLocaleString("ko-KR")}건 · 저장 ${summary.upserted.toLocaleString("ko-KR")}건</p>`;
-}
-
 function renderGroup(type: string, section: RuleSection, rules: FilterRuleRow[]): string {
   const items =
     rules.length > 0
@@ -76,10 +64,7 @@ function renderGroup(type: string, section: RuleSection, rules: FilterRuleRow[])
 </section>`;
 }
 
-export function renderAdminPage(
-  rules: FilterRuleRow[],
-  collectSummary?: AdminCollectSummary,
-): string {
+export function renderAdminPage(rules: FilterRuleRow[]): string {
   const sections = Object.entries(RULE_SECTIONS)
     .map(([type, section]) =>
       renderGroup(
@@ -116,9 +101,6 @@ export function renderAdminPage(
       width: 100%;
       border: 1px solid var(--hairline); border-radius: var(--r-sm);
       padding: 0 12px; height: 38px; font-size: 14px; font-family: inherit; color: var(--ink);
-    }
-    .collect-result {
-      margin: 12px 0 0; color: var(--success); font-size: 13px; font-weight: 500;
     }
     .collect-progress[hidden] { display: none; }
     .collect-progress {
@@ -208,7 +190,6 @@ export function renderAdminPage(
         <div class="progress-bar"><div class="progress-fill" id="collect-fill"></div></div>
         <ul class="progress-log" id="collect-log"></ul>
       </div>
-      ${renderCollectSummary(collectSummary)}
     </section>
     ${sections}
   </div>

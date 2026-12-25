@@ -125,39 +125,12 @@ describe("admin auth", () => {
 });
 
 describe("admin daily collection", () => {
-  it("POST /collect-day fetches one day and stores filtered bids", async () => {
-    stubKoneps({
-      "20260501": {
-        bids: onePage(
-          bid({
-            bidNtceNo: "manual-1",
-            bidNtceNm: "대학 소프트웨어 구축",
-            bidNtceSttusNm: "마감",
-            bidNtceDate: "2026-05-01",
-            bidClseDate: "2026-05-02",
-          }),
-        ),
-        attachments: onePage(),
-      },
-    });
+  it("POST /collect-day returns 404 for a signed-in admin", async () => {
+    stubKoneps({ "20260501": { bids: onePage(), attachments: onePage() } });
 
     const res = await adminRouter.request("/collect-day", form({ date: "2026-05-01" }), testEnv);
 
-    expect(res.status).toBe(302);
-    expect(res.headers.get("Location")).toBe(
-      "/admin?collectDate=2026-05-01&fetched=1&filtered=1&upserted=1",
-    );
-
-    const row = await env.DB.prepare("SELECT bid_ntce_nm FROM bids WHERE bid_ntce_no = ?")
-      .bind("manual-1")
-      .first<{ bid_ntce_nm: string }>();
-    expect(row?.bid_ntce_nm).toBe("대학 소프트웨어 구축");
-  });
-
-  it("POST /collect-day rejects invalid dates", async () => {
-    const res = await adminRouter.request("/collect-day", form({ date: "2026-5-1" }), testEnv);
-
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(404);
   });
 
   it("POST /collect streams progress for an inclusive date range", async () => {
@@ -223,7 +196,6 @@ describe("admin daily collection", () => {
   });
 
   it.each([
-    ["/collect-day", { date: "2026-05-01" }],
     ["/collect", { startDate: "2026-05-01" }],
     ["/collect", { startDate: "2026-05-01", endDate: "" }],
   ])("POST %s calls the configured KONEPS proxy with its key", async (path, data) => {
