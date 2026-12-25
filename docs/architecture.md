@@ -40,7 +40,7 @@ src/
 ## Data Flow
 
 **Collection (`scheduled`):**
-`client.ts` paginated fetch → only items passing `filter.isTargetBid` → `repo.upsert` (duplicate PKs ignored) → `bids_fts` virtual table synced automatically by triggers.
+`client.ts` paginated fetch → only items passing `filter.isTargetBid` → `repo.upsertBids` (a notice whose PK already exists is overwritten with the latest values, except that a missing proposal request file keeps the stored one) → `bids_fts` virtual table synced automatically by triggers.
 
 **Search (`fetch`):**
 `routes.ts` passes query parameters to `repo`, which selects the latest revision per notice with a window function and matches literal substrings (ASCII case ignored) in title and institution names. The HTML route requests recovery to the last available page for stale page links. The results include revision history for HTML badges and JSON clients.
