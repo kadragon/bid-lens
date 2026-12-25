@@ -40,10 +40,10 @@ src/
 ## Data Flow
 
 **Collection (`scheduled`):**
-`client.ts` paginated fetch → only items passing `filter.isTargetBid` → `repo.upsertBids` (a notice whose PK already exists is overwritten with the latest values, except that a missing proposal request file keeps the stored one) → `bids_fts` virtual table synced automatically by triggers.
+`client.ts` paginated fetch → only items passing `filter.isTargetBid` → `repo.upsertBids` (a notice whose PK already exists is overwritten with the latest values, except that a missing proposal request file keeps the stored one).
 
 **Search (`fetch`):**
-`routes.ts` passes query parameters to `repo`, which selects the latest revision per notice with a window function and matches literal substrings (ASCII case ignored) in title and institution names. The HTML route requests recovery to the last available page for stale page links. The results include revision history for HTML badges and JSON clients.
+`routes.ts` passes query parameters to `repo`, which selects the latest revision per notice with a window function. Title and institution filters match literal substrings directly in `bids` using `instr(lower(column), lower(?)) > 0` (ASCII case ignored). The HTML route requests recovery to the last available page for stale page links. The results include revision history for HTML badges and JSON clients.
 
 ## D1 Schema
 
@@ -53,11 +53,6 @@ Table `bids`, defined in `migrations/0001_initial.sql`.
 - Indexes: `bid_ntce_date`, `dmnd_instt_nm`, `bid_clse_date` (search and sort paths).
 - `collected_at` — collection timestamp (NOT NULL).
 - Amounts: `asign_bdgt_amt`, `presmpt_prce` as INTEGER.
-
-Virtual table `bids_fts` and triggers (`migrations/0005_bids_fts.sql`):
-
-- **FTS5 virtual table** — full-text search over `bid_ntce_nm` and `dmnd_instt_nm` (`unicode61` tokenizer).
-- **Triggers** — `bids_ai`, `bids_au`, `bids_ad` keep FTS5 in sync on INSERT/UPDATE/DELETE against `bids`.
 
 Schema changes go in a new `migrations/000N_*.sql` (never edit an existing file) and are verified with `pnpm migrate:local`.
 

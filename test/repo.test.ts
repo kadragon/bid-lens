@@ -22,6 +22,14 @@ beforeEach(async () => {
   await env.DB.prepare("DELETE FROM bids").run();
 });
 
+it("leaves no bids_fts tables or sync triggers after migrations", async () => {
+  const { results } = await env.DB.prepare(
+    `SELECT name FROM sqlite_schema
+     WHERE name GLOB 'bids_fts*' OR name IN ('bids_ai', 'bids_ad', 'bids_au')`,
+  ).all();
+  expect(results).toEqual([]);
+});
+
 describe("searchBids close-date handling", () => {
   it("keeps closed bids in default results", async () => {
     await upsertBids(env.DB, [
