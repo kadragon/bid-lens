@@ -1,5 +1,5 @@
 import { applyD1Migrations, env } from "cloudflare:test";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_RULES } from "../src/collector/filter";
 import type { BidItem } from "../src/collector/types";
 import {
@@ -207,6 +207,85 @@ describe("searchBids text matching and escaping", () => {
     const res = await searchBids(env.DB, { q: '"캠퍼스"' });
     const nos = res.rows.map((r) => r.bid_ntce_no);
     expect(nos).toEqual(["quote"]);
+  });
+});
+
+describe("upsertBids column mapping", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const item: BidItem = {
+    bidNtceNo: "map",
+    bidNtceOrd: "01",
+    bidNtceNm: "v-name",
+    bidNtceSttusNm: "v-status",
+    bidNtceDate: "v-notice-date",
+    bsnsDivNm: "v-division",
+    ntceInsttNm: "v-notice-institution",
+    dmndInsttNm: "v-demand-institution",
+    cntrctCnclsMthdNm: "v-method",
+    bidClseDate: "v-close-date",
+    bidClseTm: "v-close-time",
+    opengDate: "v-open-date",
+    opengTm: "v-open-time",
+    asignBdgtAmt: "111",
+    presmptPrce: "222",
+    bidprcPsblIndstrytyNm: "v-industry",
+    bidNtceUrl: "v-url",
+    proposalRequestFileNm: "v-file",
+    proposalRequestUrl: "v-file-url",
+  };
+  const row = {
+    bid_ntce_no: "map",
+    bid_ntce_ord: "01",
+    bid_ntce_nm: "v-name",
+    bid_ntce_sttus_nm: "v-status",
+    bid_ntce_date: "v-notice-date",
+    bsns_div_nm: "v-division",
+    ntce_instt_nm: "v-notice-institution",
+    dmnd_instt_nm: "v-demand-institution",
+    cntrct_cncls_mthd_nm: "v-method",
+    bid_clse_date: "v-close-date",
+    bid_clse_tm: "v-close-time",
+    openg_date: "v-open-date",
+    openg_tm: "v-open-time",
+    asign_bdgt_amt: 111,
+    presmpt_prce: 222,
+    bidprc_psbl_indstryty_nm: "v-industry",
+    bid_ntce_url: "v-url",
+    proposal_request_file_nm: "v-file",
+    proposal_request_url: "v-file-url",
+    collected_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+    history_ords: "01",
+  };
+
+  it("stores every field in its own column", async () => {
+    await upsertBids(env.DB, [item]);
+
+    expect((await searchBids(env.DB, {})).rows[0]).toMatchObject(row);
+  });
+
+  it("overwrites every column when the notice is collected again", async () => {
+    const old = Object.fromEntries(Object.keys(item).map((key) => [key, "old"]));
+    vi.useFakeTimers({ now: new Date("2026-05-01T00:00:00.000Z"), toFake: ["Date"] });
+    await upsertBids(env.DB, [{ ...item, ...old, bidNtceNo: "map", bidNtceOrd: "01" }]);
+
+    vi.setSystemTime(new Date("2026-05-02T00:00:00.000Z"));
+    await upsertBids(env.DB, [item]);
+
+    const res = await searchBids(env.DB, {});
+    expect(res.total).toBe(1);
+    expect(res.rows[0]).toMatchObject({ ...row, collected_at: "2026-05-02T00:00:00.000Z" });
+  });
+
+  it.each(["0", "", "미정"])("stores amount %j as unknown", async (amount) => {
+    await upsertBids(env.DB, [{ ...item, asignBdgtAmt: amount, presmptPrce: amount }]);
+
+    expect((await searchBids(env.DB, {})).rows[0]).toMatchObject({
+      asign_bdgt_amt: null,
+      presmpt_prce: null,
+    });
   });
 });
 

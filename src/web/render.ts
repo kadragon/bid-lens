@@ -1,6 +1,5 @@
 import { classifySegments, type FilterRules } from "../collector/filter";
 import { type BidRow, CLOSED_STATUS_KEYWORDS, type SearchResult } from "../db/repo";
-import { kstDateIso } from "../util/date";
 
 /** 배정예산(원) → X.X억원 */
 export function formatAmount(amount: number | null): string {
@@ -44,14 +43,13 @@ function safeUrl(url: string): string {
 
 export function renderStatusBadge(
   status: string | null,
-  closeDate?: string | null,
-  today?: string,
+  closeDate: string | null,
+  today: string,
 ): string {
   if (!status) return "";
-  const refToday = today ?? kstDateIso(new Date());
   let cls = "badge-default";
 
-  const isExpired = closeDate && closeDate !== "" && closeDate < refToday;
+  const isExpired = closeDate && closeDate !== "" && closeDate < today;
   const isClosedStatus = CLOSED_STATUS_KEYWORDS.some((kw) => status.includes(kw));
 
   if (isClosedStatus || isExpired) {
@@ -72,8 +70,9 @@ interface SearchQuery {
   from: string;
   to: string;
   page: number;
-  includeClosed?: boolean;
-  today?: string;
+  includeClosed: boolean;
+  /** Reference date for the closed badge, YYYY-MM-DD in KST. */
+  today: string;
 }
 
 interface RenderOpts {
@@ -81,10 +80,10 @@ interface RenderOpts {
   filterRules: FilterRules;
 }
 
-export function renderPage(result: SearchResult, query: SearchQuery, opts?: RenderOpts): string {
+export function renderPage(result: SearchResult, query: SearchQuery, opts: RenderOpts): string {
   const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const rows = result.rows.map((row) => renderRow(row, opts, query.today)).join("\n");
-  const pagination = renderPagination(query, result.page, totalPages, result.total);
+  const pagination = renderPagination(query, result.page, totalPages);
 
   return `<!DOCTYPE html>
 <html lang="ko">
@@ -261,7 +260,6 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts?: Rend
     .badge-default { background: var(--surface-soft); color: var(--body); }
     .badge-closed { background: var(--surface-soft); color: var(--muted); }
     .badge-open { background: var(--success-bg); color: var(--success); border-color: #b7e0b7; }
-    .label { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
     .amount { white-space: nowrap; }
     .ntce-date { white-space: nowrap; }
     .proposal-link {
@@ -397,12 +395,10 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts?: Rend
 </html>`;
 }
 
-function renderIndustryTags(raw: string | null, opts: RenderOpts | undefined): string {
+function renderIndustryTags(raw: string | null, opts: RenderOpts): string {
   if (!raw) return "";
-  const rules = opts?.filterRules;
-  if (!rules) return `<div class="label">${escapeHtml(raw)}</div>`;
 
-  const segments = classifySegments(raw, rules).filter((s) => s.segment);
+  const segments = classifySegments(raw, opts.filterRules).filter((s) => s.segment);
 
   const buildChip = (info: (typeof segments)[number]): string => {
     const segHtml = escapeHtml(info.segment);
@@ -418,7 +414,7 @@ function renderIndustryTags(raw: string | null, opts: RenderOpts | undefined): s
     }
 
     let xBtn = "";
-    if (opts?.isAdmin && !info.excluded) {
+    if (opts.isAdmin && !info.excluded) {
       xBtn = `<form method="POST" action="/admin/rules" class="ind-x-form">
           <input type="hidden" name="rule_type" value="industry_exclude" />
           <input type="hidden" name="pattern" value="${escapeHtml(info.segment)}" />
@@ -472,7 +468,7 @@ function renderHistoryBadges(row: BidRow): string {
   return `<span style="margin-left: 6px; font-size: 11px; color: var(--muted); font-weight: normal;">이전: ${chips}</span>`;
 }
 
-function renderRow(row: BidRow, opts?: RenderOpts, today?: string): string {
+function renderRow(row: BidRow, opts: RenderOpts, today: string): string {
   return `<tr>
   <td>${renderStatusBadge(row.bid_ntce_sttus_nm, row.bid_clse_date, today)}</td>
   <td class="title-cell">
@@ -498,12 +494,7 @@ function renderProposalLink(row: BidRow): string {
   return `<a class="proposal-link" href="${safeUrl(row.proposal_request_url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(title)}">보기</a>`;
 }
 
-function renderPagination(
-  query: SearchQuery,
-  currentPage: number,
-  totalPages: number,
-  _total: number,
-): string {
+function renderPagination(query: SearchQuery, currentPage: number, totalPages: number): string {
   if (totalPages <= 1) return "";
 
   const buildUrl = (p: number) => {

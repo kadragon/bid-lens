@@ -1,6 +1,6 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { getFilterRules } from "../src/db/repo";
+import { countRecentFailures, getFilterRules } from "../src/db/repo";
 import type { Env } from "../src/types";
 import { adminRouter } from "../src/web/admin";
 import { renderAdminPage } from "../src/web/render-admin";
@@ -476,6 +476,45 @@ describe("admin rule mutations", () => {
       testEnv,
     );
     expect(res.status).toBe(429);
+  });
+
+  it.each([
+    ["a wrong password", `Basic ${btoa("admin:wrong")}`],
+    ["a wrong username", `Basic ${btoa(`root:${testEnv.ADMIN_PASSWORD}`)}`],
+    ["credentials without a colon", `Basic ${btoa("admin")}`],
+    ["malformed base64", "Basic %%%"],
+    ["another scheme", "Bearer token"],
+  ])("challenges and counts %s once", async (_name, authorization) => {
+    const request = (auth: string) =>
+      adminRouter.request(
+        "/",
+        { headers: { Authorization: auth, "CF-Connecting-IP": "5.5.5.5" } },
+        testEnv,
+      );
+
+    for (let i = 0; i < 9; i++) await request(`Basic ${btoa("admin:wrong")}`);
+    const res = await request(authorization);
+    expect(res.status).toBe(401);
+    expect(await res.text()).toBe("Unauthorized");
+    expect(res.headers.get("WWW-Authenticate")).toBe('Basic realm="bid-lens admin"');
+    expect(res.headers.get("Set-Cookie")).toBeNull();
+
+    expect(await countRecentFailures(env.DB, "5.5.5.5", 0)).toBe(10);
+    expect((await request(AUTH)).status).toBe(429);
+  });
+
+  it("clears earlier failures on a successful login", async () => {
+    const request = (auth: string) =>
+      adminRouter.request(
+        "/",
+        { headers: { Authorization: auth, "CF-Connecting-IP": "6.6.6.6" } },
+        testEnv,
+      );
+
+    for (let i = 0; i < 9; i++) await request(`Basic ${btoa("admin:wrong")}`);
+    expect((await request(AUTH)).status).toBe(200);
+    await request(`Basic ${btoa("admin:wrong")}`);
+    expect((await request(AUTH)).status).toBe(200);
   });
 
   it("does not count missing auth header as a failure", async () => {

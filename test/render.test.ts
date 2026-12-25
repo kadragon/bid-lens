@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_RULES } from "../src/collector/filter";
 import type { BidRow, SearchResult } from "../src/db/repo";
 import {
   contractMethodClass,
@@ -33,7 +34,17 @@ function row(over: Partial<BidRow> & Pick<BidRow, "bid_ntce_no">): BidRow {
   };
 }
 
-const baseQuery = { q: "", dmnd: "", from: "", to: "", page: 1 };
+const TODAY = "2026-05-29";
+const baseQuery = {
+  q: "",
+  dmnd: "",
+  from: "",
+  to: "",
+  page: 1,
+  includeClosed: false,
+  today: TODAY,
+};
+const visitor = { isAdmin: false, filterRules: DEFAULT_RULES };
 
 describe("formatAmount", () => {
   it("formats null", () => {
@@ -93,33 +104,33 @@ describe("formatDate", () => {
 
 describe("renderStatusBadge", () => {
   it("renders null as empty", () => {
-    expect(renderStatusBadge(null)).toBe("");
+    expect(renderStatusBadge(null, null, TODAY)).toBe("");
   });
 
   it("renders empty as empty", () => {
-    expect(renderStatusBadge("")).toBe("");
+    expect(renderStatusBadge("", null, TODAY)).toBe("");
   });
 
   it("renders closed statuses", () => {
     for (const status of ["마감", "취소", "종료", "개찰"]) {
-      expect(renderStatusBadge(status)).toContain("badge-closed");
+      expect(renderStatusBadge(status, null, TODAY)).toContain("badge-closed");
     }
   });
 
   it("renders open statuses", () => {
     for (const status of ["공고중", "진행"]) {
-      expect(renderStatusBadge(status)).toContain("badge-open");
+      expect(renderStatusBadge(status, null, TODAY)).toContain("badge-open");
     }
   });
 
   it("keeps stopped notice as default", () => {
-    const html = renderStatusBadge("공고중지");
+    const html = renderStatusBadge("공고중지", null, TODAY);
     expect(html).toContain("badge-default");
     expect(html).not.toContain("badge-open");
   });
 
   it("escapes status text", () => {
-    expect(renderStatusBadge("<마감>")).toContain("&lt;마감&gt;");
+    expect(renderStatusBadge("<마감>", null, TODAY)).toContain("&lt;마감&gt;");
   });
 });
 
@@ -144,14 +155,14 @@ describe("contractMethodClass", () => {
 describe("renderPage search form", () => {
   it("links SVG favicon", () => {
     const result: SearchResult = { rows: [], total: 0, page: 1, pageSize: 20 };
-    const html = renderPage(result, baseQuery);
+    const html = renderPage(result, baseQuery, visitor);
 
     expect(html).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg" />');
   });
 
   it("renders the closed filter checkbox unchecked by default", () => {
     const result: SearchResult = { rows: [], total: 0, page: 1, pageSize: 20 };
-    const html = renderPage(result, baseQuery);
+    const html = renderPage(result, baseQuery, visitor);
 
     expect(html).toContain('name="includeClosed" value="1"');
     expect(html).toContain("마감 포함");
@@ -160,7 +171,7 @@ describe("renderPage search form", () => {
 
   it("checks the closed filter checkbox when the query sets it", () => {
     const result: SearchResult = { rows: [], total: 0, page: 1, pageSize: 20 };
-    const html = renderPage(result, { ...baseQuery, includeClosed: true });
+    const html = renderPage(result, { ...baseQuery, includeClosed: true }, visitor);
 
     expect(html).toContain('name="includeClosed" value="1" checked');
   });
@@ -173,8 +184,10 @@ describe("renderPage search form", () => {
       pageSize: 20,
     };
 
-    expect(renderPage(result, { ...baseQuery, includeClosed: true })).toContain("includeClosed=1");
-    expect(renderPage(result, baseQuery)).not.toContain("includeClosed=1");
+    expect(renderPage(result, { ...baseQuery, includeClosed: true }, visitor)).toContain(
+      "includeClosed=1",
+    );
+    expect(renderPage(result, baseQuery, visitor)).not.toContain("includeClosed=1");
   });
 
   it("renders proposal request link column", () => {
@@ -190,7 +203,7 @@ describe("renderPage search form", () => {
       page: 1,
       pageSize: 20,
     };
-    const html = renderPage(result, baseQuery);
+    const html = renderPage(result, baseQuery, visitor);
 
     expect(html).toContain("<th>제안</th>");
     expect(html).toContain(
@@ -204,6 +217,7 @@ describe("renderPage output escaping", () => {
     renderPage(
       { rows: [row({ bid_ntce_no: "esc", ...over })], total: 1, page: 1, pageSize: 20 },
       baseQuery,
+      visitor,
     );
 
   it("escapes the notice date", () => {
@@ -218,8 +232,6 @@ describe("renderPage output escaping", () => {
 });
 
 describe("renderPage history badge and expired status", () => {
-  const baseQueryWithToday = { ...baseQuery, today: "2026-05-29" };
-
   it("renders history badges for older ords", () => {
     const result: SearchResult = {
       rows: [
@@ -235,7 +247,7 @@ describe("renderPage history badge and expired status", () => {
       pageSize: 20,
     };
 
-    const html = renderPage(result, baseQueryWithToday);
+    const html = renderPage(result, baseQuery, visitor);
     expect(html).toContain("00차");
     expect(html).toContain("01차");
   });
@@ -256,7 +268,7 @@ describe("renderPage history badge and expired status", () => {
       pageSize: 20,
     };
 
-    const badge = renderPage(result, baseQueryWithToday).match(/<a [^>]*>000차<\/a>/)?.[0];
+    const badge = renderPage(result, baseQuery, visitor).match(/<a [^>]*>000차<\/a>/)?.[0];
     expect(badge).toContain("bidPbancOrd=000");
   });
 
@@ -274,7 +286,7 @@ describe("renderPage history badge and expired status", () => {
       pageSize: 20,
     };
 
-    const html = renderPage(result, baseQueryWithToday);
+    const html = renderPage(result, baseQuery, visitor);
 
     expect(html).toContain("badge-closed");
     expect(html).toContain("마감");
@@ -295,7 +307,7 @@ describe("renderPage history badge and expired status", () => {
       pageSize: 20,
     };
 
-    const html = renderPage(result, baseQueryWithToday);
+    const html = renderPage(result, baseQuery, visitor);
 
     expect(html).toContain("badge-closed");
     expect(html).toContain("마감");
