@@ -112,6 +112,36 @@ describe("search pagination", () => {
     expect(html).toContain('value="테스트대학교"');
   });
 
+  it("keeps every filter on the next page link", async () => {
+    const matching = Array.from({ length: 21 }, (_, i) =>
+      bid({ bidNtceNo: `match-${i}`, bidNtceNm: "R&D 플랫폼 구축", bidClseDate: "2000-01-01" }),
+    );
+    await upsertBids(env.DB, [
+      ...matching,
+      bid({ bidNtceNo: "other-title" }),
+      bid({ bidNtceNo: "other-institution", bidNtceNm: "R&D 플랫폼", dmndInsttNm: "다른대학교" }),
+      bid({ bidNtceNo: "too-early", bidNtceNm: "R&D 플랫폼", bidNtceDate: "2026-05-25" }),
+      bid({ bidNtceNo: "too-late", bidNtceNm: "R&D 플랫폼", bidNtceDate: "2026-05-29" }),
+    ]);
+    const filters = {
+      q: "R&D 플랫폼",
+      dmnd: "테스트대학교",
+      from: "2026-05-26",
+      to: "2026-05-28",
+      includeClosed: "1",
+    };
+
+    const first = await webRouter.request(`/?${new URLSearchParams(filters)}`, {}, testEnv);
+    const next = (await first.text()).match(/<a href="([^"]+)">›<\/a>/)?.[1] ?? "";
+    expect(Object.fromEntries(new URL(next, "https://bid-lens.example").searchParams)).toEqual({
+      ...filters,
+      page: "2",
+    });
+
+    const second = await webRouter.request(next, {}, testEnv);
+    expect(await second.text()).toContain("총 21건 · 2/2 페이지");
+  });
+
   it("returns an empty page for an out-of-range JSON API request", async () => {
     await upsertBids(env.DB, [bid({ bidNtceNo: "open" })]);
 

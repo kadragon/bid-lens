@@ -22,6 +22,7 @@ src/
     repo.ts         #   D1 upsert / search queries. SQL lives here only.
   web/
     routes.ts       #   HTTP routes (Hono)
+    search-query.ts #   Search URL parameters — request parsing and pagination links
     render.ts       #   HTML templates (server-rendered, no SPA)
     admin.ts        #   Admin routes — login gate, filter-rule CRUD, manual collection
     admin-session.ts #  Admin session cookie and Basic login check, shared by routes.ts and admin.ts

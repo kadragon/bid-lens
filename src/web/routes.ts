@@ -1,31 +1,12 @@
-import { Hono, type HonoRequest } from "hono";
+import { Hono } from "hono";
 import { getFilterRules, searchBids } from "../db/repo";
 import type { Env } from "../types";
-import { kstDateIso } from "../util/date";
 import { hasAdminSession } from "./admin-session";
 import { FAVICON_SVG } from "./favicon";
 import { renderPage } from "./render";
+import { parsePositiveInt, parseSearchQuery } from "./search-query";
 
 export const webRouter = new Hono<{ Bindings: Env }>();
-
-/** Clamps to at least 1. A missing or non-integer value, or one too large for SQLite, takes the fallback. */
-function parsePositiveInt(raw: string | undefined, fallback: number): number {
-  const value = Number(raw ?? fallback);
-  return Number.isSafeInteger(value) ? Math.max(1, value) : fallback;
-}
-
-function parseSearchQuery(req: HonoRequest) {
-  const includeClosed = req.query("includeClosed");
-  return {
-    q: req.query("q") ?? "",
-    dmnd: req.query("dmnd") ?? "",
-    from: req.query("from") ?? "",
-    to: req.query("to") ?? "",
-    page: parsePositiveInt(req.query("page"), 1),
-    includeClosed: includeClosed === "1" || includeClosed === "true",
-    today: kstDateIso(new Date()),
-  };
-}
 
 webRouter.get("/favicon.svg", () => {
   return new Response(FAVICON_SVG, {
