@@ -4,13 +4,14 @@ import { countRecentFailures, getFilterRules } from "../src/db/repo";
 import type { Env } from "../src/types";
 import { adminRouter } from "../src/web/admin";
 import { renderAdminPage } from "../src/web/render-admin";
+import { bid, onePage, stubKoneps } from "./koneps";
 
 const PW = "test-pw";
 const AUTH = `Basic ${btoa(`admin:${PW}`)}`;
 
 const testEnv: Env = {
   DB: env.DB,
-  OPEN_DATA_API_PROXY_URL: "",
+  OPEN_DATA_API_PROXY_URL: "https://proxy.example",
   OPEN_DATA_X_API_KEY: "",
   ADMIN_PASSWORD: PW,
 };
@@ -117,60 +118,20 @@ describe("admin auth", () => {
 
 describe("admin daily collection", () => {
   it("POST /collect-day fetches one day and stores filtered bids", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(
-          Response.json({
-            response: {
-              header: { resultCode: "00", resultMsg: "OK" },
-              body: { items: [], numOfRows: 1, pageNo: 1, totalCount: 1 },
-            },
-          }),
-        )
-        .mockResolvedValueOnce(
-          Response.json({
-            response: {
-              header: { resultCode: "00", resultMsg: "OK" },
-              body: {
-                items: [
-                  {
-                    bidNtceNo: "manual-1",
-                    bidNtceOrd: "00",
-                    bidNtceNm: "대학 소프트웨어 구축",
-                    bidNtceSttusNm: "마감",
-                    bidNtceDate: "2026-05-01",
-                    bsnsDivNm: "용역",
-                    ntceInsttNm: "발주기관",
-                    dmndInsttNm: "테스트대학교",
-                    cntrctCnclsMthdNm: "일반경쟁",
-                    bidClseDate: "2026-05-02",
-                    bidClseTm: "0900",
-                    opengDate: "202605031000",
-                    opengTm: "1000",
-                    asignBdgtAmt: "100000000",
-                    presmptPrce: "90000000",
-                    bidprcPsblIndstrytyNm: "소프트웨어",
-                    bidNtceUrl: "https://example.com/manual-1",
-                  },
-                ],
-                numOfRows: 500,
-                pageNo: 1,
-                totalCount: 1,
-              },
-            },
-          }),
-        )
-        .mockResolvedValueOnce(
-          Response.json({
-            response: {
-              header: { resultCode: "00", resultMsg: "OK" },
-              body: { items: [], numOfRows: 1, pageNo: 1, totalCount: 0 },
-            },
+    stubKoneps({
+      "20260501": {
+        bids: onePage(
+          bid({
+            bidNtceNo: "manual-1",
+            bidNtceNm: "대학 소프트웨어 구축",
+            bidNtceSttusNm: "마감",
+            bidNtceDate: "2026-05-01",
+            bidClseDate: "2026-05-02",
           }),
         ),
-    );
+        attachments: onePage(),
+      },
+    });
 
     const res = await adminRouter.request("/collect-day", form({ date: "2026-05-01" }), testEnv);
 
@@ -198,68 +159,15 @@ describe("admin daily collection", () => {
       .bind("manual-1", "00", "old title", "2026-05-01", "2026-05-01T00:00:00.000Z")
       .run();
 
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(
-          Response.json({
-            response: {
-              header: { resultCode: "00", resultMsg: "OK" },
-              body: { items: [], numOfRows: 1, pageNo: 1, totalCount: 1 },
-            },
-          }),
-        )
-        .mockResolvedValueOnce(
-          Response.json({
-            response: {
-              header: { resultCode: "00", resultMsg: "OK" },
-              body: {
-                items: [
-                  {
-                    bidNtceNo: "manual-1",
-                    bidNtceOrd: "00",
-                    bidNtceNm: "new title",
-                    bidNtceSttusNm: "공고중",
-                    bidNtceDate: "2026-05-01",
-                    bsnsDivNm: "용역",
-                    ntceInsttNm: "발주기관",
-                    dmndInsttNm: "테스트대학교",
-                    cntrctCnclsMthdNm: "일반경쟁",
-                    bidClseDate: "2026-05-02",
-                    bidClseTm: "0900",
-                    opengDate: "202605031000",
-                    opengTm: "1000",
-                    asignBdgtAmt: "100000000",
-                    presmptPrce: "90000000",
-                    bidprcPsblIndstrytyNm: "소프트웨어",
-                    bidNtceUrl: "https://example.com/manual-1",
-                  },
-                ],
-                numOfRows: 500,
-                pageNo: 1,
-                totalCount: 1,
-              },
-            },
-          }),
-        )
-        .mockResolvedValueOnce(
-          Response.json({
-            response: {
-              header: { resultCode: "00", resultMsg: "OK" },
-              body: { items: [], numOfRows: 1, pageNo: 1, totalCount: 0 },
-            },
-          }),
-        )
-        .mockResolvedValueOnce(
-          Response.json({
-            response: {
-              header: { resultCode: "00", resultMsg: "OK" },
-              body: { items: [], numOfRows: 1, pageNo: 1, totalCount: 0 },
-            },
-          }),
+    stubKoneps({
+      "20260501": {
+        bids: onePage(
+          bid({ bidNtceNo: "manual-1", bidNtceNm: "new title", bidNtceDate: "2026-05-01" }),
         ),
-    );
+        attachments: onePage(),
+      },
+      "20260502": { bids: onePage() },
+    });
 
     const res = await adminRouter.request(
       "/collect",
@@ -311,15 +219,7 @@ describe("admin daily collection", () => {
     ["/collect", { startDate: "2026-05-01" }],
   ])("POST %s calls the configured KONEPS proxy with its key", async (path, data) => {
     const apiKey = crypto.randomUUID();
-    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
-      Response.json({
-        response: {
-          header: { resultCode: "00", resultMsg: "OK" },
-          body: { items: [], numOfRows: 1, pageNo: 1, totalCount: 0 },
-        },
-      }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
+    const requests = stubKoneps({ "20260501": { bids: onePage() } });
 
     const res = await adminRouter.request(path, form(data), {
       ...testEnv,
@@ -328,10 +228,9 @@ describe("admin daily collection", () => {
     });
     await res.arrayBuffer();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toMatch(/^https:\/\/proxy\.example\/PubDataOpnStdService\//);
-    expect(new Headers(init?.headers).get("x-api-key")).toBe(apiKey);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.url.href).toMatch(/^https:\/\/proxy\.example\/PubDataOpnStdService\//);
+    expect(requests[0]?.apiKey).toBe(apiKey);
   });
 
   it("POST /collect rejects reversed ranges", async () => {

@@ -23,7 +23,8 @@ src/
   web/
     routes.ts       #   HTTP routes (Hono)
     search-query.ts #   Search URL parameters — request parsing and pagination links
-    render.ts       #   HTML templates (server-rendered, no SPA)
+    page.ts         #   HTML document shell shared by both pages — head, font, color tokens, escapeHtml
+    render.ts       #   Bid list HTML templates (server-rendered, no SPA)
     admin.ts        #   Admin routes — login gate, filter-rule CRUD, manual collection
     admin-session.ts #  Admin session cookie and Basic login check, shared by routes.ts and admin.ts
     render-admin.ts #   Admin HTML templates

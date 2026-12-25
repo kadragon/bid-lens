@@ -12,28 +12,7 @@ import {
   setFilterRuleEnabled,
   upsertBids,
 } from "../src/db/repo";
-
-function bid(over: Partial<BidItem> & Pick<BidItem, "bidNtceNo">): BidItem {
-  return {
-    bidNtceOrd: "00",
-    bidNtceNm: "테스트 공고",
-    bidNtceSttusNm: "공고중",
-    bidNtceDate: "2026-05-01",
-    bsnsDivNm: "용역",
-    ntceInsttNm: "발주기관",
-    dmndInsttNm: "테스트대학교",
-    cntrctCnclsMthdNm: "일반경쟁",
-    bidClseDate: "2026-12-31",
-    bidClseTm: "0900",
-    opengDate: "202612311000",
-    opengTm: "1000",
-    asignBdgtAmt: "100000000",
-    presmptPrce: "90000000",
-    bidprcPsblIndstrytyNm: "소프트웨어",
-    bidNtceUrl: "https://example.com/1",
-    ...over,
-  };
-}
+import { bid } from "./koneps";
 
 beforeAll(async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);

@@ -1,6 +1,6 @@
 import type { RuleType } from "../collector/filter";
 import type { FilterRuleRow } from "../db/repo";
-import { escapeHtml } from "./render";
+import { escapeHtml, renderDocument } from "./page";
 
 interface RuleSection {
   label: string;
@@ -90,24 +90,11 @@ export function renderAdminPage(
     )
     .join("\n");
 
-  return `<!DOCTYPE html>
-<html lang="ko">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>bid-lens 어드민 — 수집 필터 규칙</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" rel="stylesheet" />
-  <style>
-    :root {
-      --ink: #181d26; --body: #333840; --muted: #41454d; --hairline: #dddddd;
-      --canvas: #ffffff; --surface-soft: #f8fafc; --primary: #181d26; --primary-active: #0d1218;
-      --danger: #b3261e; --success: #14532d; --info: #1b4fa0; --r-sm: 6px; --r-md: 10px; --r-lg: 12px;
-    }
-    *, *::before, *::after { box-sizing: border-box; }
+  return renderDocument({
+    title: "bid-lens 어드민 — 수집 필터 규칙",
+    css: `:root { --danger: #b3261e; --success: #14532d; --info: #1b4fa0; }
     body {
       font-family: 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      font-size: 14px; line-height: 1.5; margin: 0; background: var(--canvas); color: var(--body);
     }
     .container { max-width: 880px; margin: 0 auto; padding: 48px 24px 96px; }
     h1 { font-size: 28px; font-weight: 500; color: var(--ink); margin: 0 0 8px; }
@@ -195,11 +182,8 @@ export function renderAdminPage(
       .collect-form { grid-template-columns: 1fr; }
       .add { flex-direction: column; align-items: stretch; }
       .collect-form input, .collect-form button { width: 100%; }
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
+    }`,
+    body: `<div class="container">
     <h1>수집 필터 규칙</h1>
     <p class="lead">규칙 편집은 <strong>다음 수집(cron)부터</strong> 반영됩니다. 저장된 공고는 재필터링되지 않습니다. 활성 규칙을 모두 비우면 <strong>기본 규칙</strong>으로 되돌아갑니다(전체 수집 방지). · <a href="/">공고 목록</a></p>
     <section class="collect">
@@ -358,7 +342,6 @@ export function renderAdminPage(
         }
       });
     })();
-  </script>
-</body>
-</html>`;
+  </script>`,
+  });
 }

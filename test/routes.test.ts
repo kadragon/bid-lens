@@ -1,32 +1,10 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { BidItem } from "../src/collector/types";
 import { upsertBids } from "../src/db/repo";
 import type { Env } from "../src/types";
 import { adminRouter } from "../src/web/admin";
 import { webRouter } from "../src/web/routes";
-
-function bid(over: Partial<BidItem> & Pick<BidItem, "bidNtceNo">): BidItem {
-  return {
-    bidNtceOrd: "00",
-    bidNtceNm: "테스트 공고",
-    bidNtceSttusNm: "공고중",
-    bidNtceDate: "2026-05-27",
-    bsnsDivNm: "용역",
-    ntceInsttNm: "발주기관",
-    dmndInsttNm: "테스트대학교",
-    cntrctCnclsMthdNm: "일반경쟁",
-    bidClseDate: "2099-12-31", // 미래 마감 → retention 필터 통과, from/to 동작만 격리
-    bidClseTm: "0900",
-    opengDate: "2099-12-31",
-    opengTm: "1000",
-    asignBdgtAmt: "100000000",
-    presmptPrce: "90000000",
-    bidprcPsblIndstrytyNm: "소프트웨어",
-    bidNtceUrl: "https://example.com/1",
-    ...over,
-  };
-}
+import { bid } from "./koneps";
 
 const testEnv: Env = {
   DB: env.DB,
