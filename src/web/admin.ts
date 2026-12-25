@@ -7,17 +7,25 @@ import {
   deleteFilterRule,
   listFilterRules,
   pruneOldLoginAttempts,
-  recordLoginAttempt,
+  recordLoginFailure,
   setFilterRuleEnabled,
 } from "../db/repo";
 import type { Env } from "../types";
-import { hasAdminSession, isAdminPassword, startAdminSession } from "./admin-session";
+import { hasAdminSession, isAdminLogin, startAdminSession } from "./admin-session";
 import { type AdminCollectSummary, renderAdminPage } from "./render-admin";
 
 export const adminRouter = new Hono<{ Bindings: Env }>();
 
 const LOGIN_WINDOW_SECONDS = 15 * 60;
 const MAX_FAILURES = 10;
+
+/** Asks the browser for Basic credentials. */
+function unauthorized(): Response {
+  return new Response("Unauthorized", {
+    status: 401,
+    headers: { "WWW-Authenticate": 'Basic realm="bid-lens admin"' },
+  });
+}
 
 /**
  * 모든 /admin* 요청 게이트.
@@ -27,9 +35,8 @@ const MAX_FAILURES = 10;
  * 3. 쿠키 패스트패스: 세션 쿠키 유효 → 쿠키 갱신 후 next()
  * 4. Authorization 헤더 없음 → 401 챌린지 (실패 카운트 없음)
  * 5. IP 레이트리밋: 15분 내 10회 실패 → 429
- * 6. Basic 자격증명 파싱 (malformed → 401 + 카운트)
- * 7. 핑거프린트 비교 (고정 44자 → 상수 시간)
- * 8. 실패 → 401 + 기록 / 성공 → 카운트 초기화 + 쿠키 설정 + next()
+ * 6. Basic 자격증명 검사 (isAdminLogin — malformed 포함 실패는 모두 한 경로)
+ * 7. 실패 → 401 + 기록 / 성공 → 카운트 초기화 + 쿠키 설정 + next()
  */
 adminRouter.use("*", async (c, next) => {
   if (!c.env.ADMIN_PASSWORD) return c.text("admin password not configured", 503);
@@ -60,12 +67,7 @@ adminRouter.use("*", async (c, next) => {
   }
 
   const authHeader = c.req.header("Authorization");
-  if (!authHeader) {
-    return new Response("Unauthorized", {
-      status: 401,
-      headers: { "WWW-Authenticate": 'Basic realm="bid-lens admin"' },
-    });
-  }
+  if (!authHeader) return unauthorized();
 
   const ip = c.req.header("CF-Connecting-IP") ?? c.req.header("X-Forwarded-For") ?? "unknown";
   const now = Math.floor(Date.now() / 1000);
@@ -78,35 +80,9 @@ adminRouter.use("*", async (c, next) => {
     return c.text("Too many failed login attempts. Try again later.", 429);
   }
 
-  // Basic 자격증명 파싱 — malformed base64 → 실패 기록 후 401
-  let username = "";
-  let passwordOk = false;
-  try {
-    if (authHeader.startsWith("Basic ")) {
-      const decoded = atob(authHeader.slice(6));
-      const colon = decoded.indexOf(":");
-      if (colon !== -1) {
-        username = decoded.slice(0, colon);
-        passwordOk = await isAdminPassword(c.env, decoded.slice(colon + 1));
-      }
-    }
-  } catch {
-    await recordLoginAttempt(c.env.DB, ip, false, now);
-    return new Response("Unauthorized", {
-      status: 401,
-      headers: { "WWW-Authenticate": 'Basic realm="bid-lens admin"' },
-    });
-  }
-
-  // username 은 공개 정보 — 타이밍 안전 불필요. 패스워드만 핑거프린트 비교.
-  const valid = username === "admin" && passwordOk;
-
-  if (!valid) {
-    await recordLoginAttempt(c.env.DB, ip, false, now);
-    return new Response("Unauthorized", {
-      status: 401,
-      headers: { "WWW-Authenticate": 'Basic realm="bid-lens admin"' },
-    });
+  if (!(await isAdminLogin(c.env, authHeader))) {
+    await recordLoginFailure(c.env.DB, ip, now);
+    return unauthorized();
   }
 
   await clearLoginFailures(c.env.DB, ip);

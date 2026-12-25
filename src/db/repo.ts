@@ -322,15 +322,10 @@ export async function countRecentFailures(
   return res?.count ?? 0;
 }
 
-export async function recordLoginAttempt(
-  db: D1Database,
-  ip: string,
-  success: boolean,
-  now: number,
-): Promise<void> {
+export async function recordLoginFailure(db: D1Database, ip: string, now: number): Promise<void> {
   await db
-    .prepare("INSERT INTO login_attempts (ip, attempted_at, success) VALUES (?, ?, ?)")
-    .bind(ip, now, success ? 1 : 0)
+    .prepare("INSERT INTO login_attempts (ip, attempted_at, success) VALUES (?, ?, 0)")
+    .bind(ip, now)
     .run();
 }
 

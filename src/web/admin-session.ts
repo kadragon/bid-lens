@@ -46,11 +46,23 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** True when the input matches ADMIN_PASSWORD. Always false while the password is unset. */
-export async function isAdminPassword(env: Env, input: string): Promise<boolean> {
-  if (!env.ADMIN_PASSWORD) return false;
-  const inputFp = await passwordFingerprint(input);
-  return timingSafeEqual(inputFp, await passwordFingerprint(env.ADMIN_PASSWORD));
+/**
+ * True when a Basic Authorization header names the admin user and matches ADMIN_PASSWORD.
+ * Malformed credentials are false, not an error. Always false while the password is unset.
+ */
+export async function isAdminLogin(env: Env, authorization: string): Promise<boolean> {
+  if (!env.ADMIN_PASSWORD || !authorization.startsWith("Basic ")) return false;
+  try {
+    const decoded = atob(authorization.slice(6));
+    const colon = decoded.indexOf(":");
+    if (colon === -1) return false;
+    const inputFp = await passwordFingerprint(decoded.slice(colon + 1));
+    const passwordOk = timingSafeEqual(inputFp, await passwordFingerprint(env.ADMIN_PASSWORD));
+    // username 은 공개 정보 — 타이밍 안전 불필요. 패스워드만 핑거프린트 비교.
+    return passwordOk && decoded.slice(0, colon) === "admin";
+  } catch {
+    return false;
+  }
 }
 
 /** True when the request carries a session cookie for the current password. No DB query. */
