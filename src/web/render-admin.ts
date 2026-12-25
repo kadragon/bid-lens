@@ -299,11 +299,6 @@ export function renderAdminPage(
         event.preventDefault();
         if (!form.reportValidity()) return;
         const button = form.querySelector("button[type=submit]");
-        const startInput = form.elements.namedItem("startDate");
-        const endInput = form.elements.namedItem("endDate");
-        if (startInput instanceof HTMLInputElement && endInput instanceof HTMLInputElement && !endInput.value) {
-          endInput.value = startInput.value;
-        }
         progress.hidden = false;
         status.textContent = "연결 중";
         totalDays = 0;
