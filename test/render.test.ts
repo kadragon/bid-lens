@@ -240,6 +240,26 @@ describe("renderPage history badge and expired status", () => {
     expect(html).toContain("01차");
   });
 
+  it("links each history badge to the revision it names", () => {
+    const result: SearchResult = {
+      rows: [
+        row({
+          bid_ntce_no: "R26BK00000001",
+          bid_ntce_ord: "001",
+          bid_ntce_url:
+            "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK00000001&bidPbancOrd=001",
+          history_ords: "000,001",
+        }),
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    };
+
+    const badge = renderPage(result, baseQueryWithToday).match(/<a [^>]*>000차<\/a>/)?.[0];
+    expect(badge).toContain("bidPbancOrd=000");
+  });
+
   it("forces closed badge when bid_clse_date is in the past", () => {
     const result: SearchResult = {
       rows: [
