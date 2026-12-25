@@ -1,5 +1,5 @@
 import { applyD1Migrations, env } from "cloudflare:test";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_RULES } from "../src/collector/filter";
 import type { BidItem } from "../src/collector/types";
 import {
@@ -211,6 +211,10 @@ describe("searchBids text matching and escaping", () => {
 });
 
 describe("upsertBids column mapping", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const item: BidItem = {
     bidNtceNo: "map",
     bidNtceOrd: "01",
@@ -264,14 +268,15 @@ describe("upsertBids column mapping", () => {
 
   it("overwrites every column when the notice is collected again", async () => {
     const old = Object.fromEntries(Object.keys(item).map((key) => [key, "old"]));
+    vi.useFakeTimers({ now: new Date("2026-05-01T00:00:00.000Z"), toFake: ["Date"] });
     await upsertBids(env.DB, [{ ...item, ...old, bidNtceNo: "map", bidNtceOrd: "01" }]);
-    await env.DB.prepare("UPDATE bids SET collected_at = 'old'").run();
 
+    vi.setSystemTime(new Date("2026-05-02T00:00:00.000Z"));
     await upsertBids(env.DB, [item]);
 
     const res = await searchBids(env.DB, {});
     expect(res.total).toBe(1);
-    expect(res.rows[0]).toMatchObject(row);
+    expect(res.rows[0]).toMatchObject({ ...row, collected_at: "2026-05-02T00:00:00.000Z" });
   });
 
   it.each(["0", "", "미정"])("stores amount %j as unknown", async (amount) => {

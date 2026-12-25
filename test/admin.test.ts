@@ -1,6 +1,6 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { getFilterRules } from "../src/db/repo";
+import { countRecentFailures, getFilterRules } from "../src/db/repo";
 import type { Env } from "../src/types";
 import { adminRouter } from "../src/web/admin";
 import { renderAdminPage } from "../src/web/render-admin";
@@ -499,10 +499,7 @@ describe("admin rule mutations", () => {
     expect(res.headers.get("WWW-Authenticate")).toBe('Basic realm="bid-lens admin"');
     expect(res.headers.get("Set-Cookie")).toBeNull();
 
-    const failures = await env.DB.prepare(
-      "SELECT COUNT(*) AS count FROM login_attempts WHERE ip = '5.5.5.5'",
-    ).first<{ count: number }>();
-    expect(failures?.count).toBe(10);
+    expect(await countRecentFailures(env.DB, "5.5.5.5", 0)).toBe(10);
     expect((await request(AUTH)).status).toBe(429);
   });
 
