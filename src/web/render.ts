@@ -452,10 +452,7 @@ function renderIndustryTags(raw: string | null, opts: RenderOpts | undefined): s
 
 function getHistoryUrl(baseUrl: string | null, ord: string): string {
   if (!baseUrl) return "#";
-  if (baseUrl.includes("bidNtceOrd=")) {
-    return baseUrl.replace(/bidNtceOrd=\d+/, `bidNtceOrd=${ord}`);
-  }
-  return baseUrl;
+  return baseUrl.replace(/bidPbancOrd=\d+/, `bidPbancOrd=${ord}`);
 }
 
 function renderHistoryBadges(row: BidRow): string {
