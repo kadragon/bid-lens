@@ -67,10 +67,10 @@ describe("admin auth", () => {
 
   // A value written into the form stays there and becomes part of the next collection.
   it("leaves the collection form fields as the admin entered them", () => {
-    const script = renderAdminPage([]).match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
+    const html = renderAdminPage([]);
 
-    expect(script).toContain("new FormData(form)");
-    expect(script).not.toMatch(/\.value\s*=(?!=)/);
+    expect(html).toContain("new FormData(form)");
+    expect(html).not.toMatch(/\.value\s*=(?!=)/);
   });
 
   it("shows one section per rule type, in a fixed order", () => {
