@@ -139,6 +139,32 @@ describe("searchBids closed-notice soft filter", () => {
   });
 });
 
+describe("searchBids revisions and paging", () => {
+  it("counts and pages the latest revision of each matching notice", async () => {
+    await upsertBids(env.DB, [
+      bid({ bidNtceNo: "a", bidNtceOrd: "00", bidNtceDate: "2026-05-01" }),
+      bid({ bidNtceNo: "a", bidNtceOrd: "01", bidNtceDate: "2026-05-04" }),
+      bid({ bidNtceNo: "b", bidNtceDate: "2026-05-03" }),
+      bid({ bidNtceNo: "c", bidNtceDate: "2026-05-02" }),
+      // Only its superseded revision matches the search word.
+      bid({ bidNtceNo: "renamed", bidNtceOrd: "00" }),
+      bid({ bidNtceNo: "renamed", bidNtceOrd: "01", bidNtceNm: "다른 사업" }),
+    ]);
+    const search = (page: number) => searchBids(env.DB, { q: "테스트", page, pageSize: 2 });
+
+    const first = await search(1);
+    expect(first.rows.map((r) => [r.bid_ntce_no, r.bid_ntce_ord, r.history_ords])).toEqual([
+      ["a", "01", "00,01"],
+      ["b", "00", "00"],
+    ]);
+    expect(first.total).toBe(3);
+
+    const second = await search(2);
+    expect(second.rows.map((r) => r.bid_ntce_no)).toEqual(["c"]);
+    expect(second.total).toBe(3);
+  });
+});
+
 describe("searchBids text matching and escaping", () => {
   it("matches a title substring within a token", async () => {
     const title = "한국교원대학교 정보시스템 구축";

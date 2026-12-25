@@ -188,28 +188,8 @@ export async function searchBids(db: D1Database, params: SearchParams): Promise<
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-  const countResult = await db
-    .prepare(
-      `
-      WITH ranked AS (
-        SELECT *, ROW_NUMBER() OVER (PARTITION BY bid_ntce_no ORDER BY bid_ntce_ord DESC) as rn FROM bids
-      ),
-      latest_bids AS (
-        SELECT * FROM ranked WHERE rn = 1
-      )
-      SELECT COUNT(*) as total FROM latest_bids ${where}
-    `.trim(),
-    )
-    .bind(...bindings)
-    .first<{ total: number }>();
-
-  const total = countResult?.total ?? 0;
-  const page = params.clampPage
-    ? Math.min(requestedPage, Math.max(1, Math.ceil(total / pageSize)))
-    : requestedPage;
-  const offset = (page - 1) * pageSize;
-
-  const querySql = `
+  // Both queries below read `filtered`, so the total always describes the rows that are paged.
+  const filteredCtes = `
     WITH ranked AS (
       SELECT *,
              ROW_NUMBER() OVER (PARTITION BY bid_ntce_no ORDER BY bid_ntce_ord DESC) as rn
@@ -220,7 +200,21 @@ export async function searchBids(db: D1Database, params: SearchParams): Promise<
     ),
     filtered AS (
       SELECT * FROM latest_bids ${where}
-    ),
+    )`.trim();
+
+  const countResult = await db
+    .prepare(`${filteredCtes} SELECT COUNT(*) as total FROM filtered`)
+    .bind(...bindings)
+    .first<{ total: number }>();
+
+  const total = countResult?.total ?? 0;
+  const page = params.clampPage
+    ? Math.min(requestedPage, Math.max(1, Math.ceil(total / pageSize)))
+    : requestedPage;
+  const offset = (page - 1) * pageSize;
+
+  const querySql = `
+    ${filteredCtes},
     paginated AS (
       SELECT * FROM filtered
       ORDER BY bid_ntce_date DESC, bid_ntce_no DESC
