@@ -176,21 +176,3 @@ export async function fetchBids(
 
   return results;
 }
-
-/**
- * 직전 N일 날짜 목록 반환 (YYYYMMDD 형식).
- * cron이 매일 UTC 00:00 실행이므로 직전 2일 조회로 갱신/누락 보정.
- */
-export function getQueryDates(daysBack = 2): string[] {
-  const dates: string[] = [];
-  const now = new Date();
-  for (let i = 1; i <= daysBack; i++) {
-    const d = new Date(now);
-    d.setUTCDate(d.getUTCDate() - i);
-    const y = d.getUTCFullYear();
-    const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-    const day = String(d.getUTCDate()).padStart(2, "0");
-    dates.push(`${y}${m}${day}`);
-  }
-  return dates;
-}

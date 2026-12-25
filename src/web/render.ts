@@ -1,5 +1,6 @@
 import { classifySegments, type FilterRules } from "../collector/filter";
 import { type BidRow, CLOSED_STATUS_KEYWORDS, type SearchResult } from "../db/repo";
+import { type SearchQuery, searchPageUrl } from "./search-query";
 
 /** 배정예산(원) → X.X억원 */
 export function formatAmount(amount: number | null): string {
@@ -62,17 +63,6 @@ export function renderStatusBadge(
     cls = "badge-open";
   }
   return `<span class="badge ${cls}">${escapeHtml(status)}</span>`;
-}
-
-interface SearchQuery {
-  q: string;
-  dmnd: string;
-  from: string;
-  to: string;
-  page: number;
-  includeClosed: boolean;
-  /** Reference date for the closed badge, YYYY-MM-DD in KST. */
-  today: string;
 }
 
 interface RenderOpts {
@@ -497,17 +487,6 @@ function renderProposalLink(row: BidRow): string {
 function renderPagination(query: SearchQuery, currentPage: number, totalPages: number): string {
   if (totalPages <= 1) return "";
 
-  const buildUrl = (p: number) => {
-    const params = new URLSearchParams();
-    if (query.q) params.set("q", query.q);
-    if (query.dmnd) params.set("dmnd", query.dmnd);
-    if (query.from) params.set("from", query.from);
-    if (query.to) params.set("to", query.to);
-    if (query.includeClosed) params.set("includeClosed", "1");
-    params.set("page", String(p));
-    return `/?${params.toString()}`;
-  };
-
   const WINDOW = 2;
   const pages: (number | "…")[] = [];
   for (let i = 1; i <= totalPages; i++) {
@@ -522,13 +501,13 @@ function renderPagination(query: SearchQuery, currentPage: number, totalPages: n
     .map((p) => {
       if (p === "…") return "<span>…</span>";
       if (p === currentPage) return `<span class="active">${p}</span>`;
-      return `<a href="${buildUrl(p)}">${p}</a>`;
+      return `<a href="${searchPageUrl(query, p)}">${p}</a>`;
     })
     .join("\n");
 
   return `<div class="pagination">
-  ${currentPage > 1 ? `<a href="${buildUrl(currentPage - 1)}">‹</a>` : ""}
+  ${currentPage > 1 ? `<a href="${searchPageUrl(query, currentPage - 1)}">‹</a>` : ""}
   ${items}
-  ${currentPage < totalPages ? `<a href="${buildUrl(currentPage + 1)}">›</a>` : ""}
+  ${currentPage < totalPages ? `<a href="${searchPageUrl(query, currentPage + 1)}">›</a>` : ""}
 </div>`;
 }

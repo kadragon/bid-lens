@@ -15,13 +15,14 @@ src/
   types.ts          # Env binding types (DB, secrets)
   collector/        # External data collection — 나라장터 (KONEPS) OpenAPI
     client.ts       #   fetch + pagination + XML error-envelope handling
-    collect.ts      #   collection orchestration — client → filter → repo
+    collect.ts      #   collection orchestration — client → filter → repo, and the date lists to collect
     filter.ts       #   isTargetBid — pure function, no external dependencies
     types.ts        #   BidItem, API response types
   db/
     repo.ts         #   D1 upsert / search queries. SQL lives here only.
   web/
     routes.ts       #   HTTP routes (Hono)
+    search-query.ts #   Search URL parameters — request parsing and pagination links
     render.ts       #   HTML templates (server-rendered, no SPA)
     admin.ts        #   Admin routes — login gate, filter-rule CRUD, manual collection
     admin-session.ts #  Admin session cookie and Basic login check, shared by routes.ts and admin.ts

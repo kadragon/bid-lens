@@ -34,29 +34,42 @@ export function normalizeCollectDate(input: string): string | null {
   return iso === input ? input.replaceAll("-", "") : null;
 }
 
-function compactDateToIso(date: string): string {
-  return `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`;
+/** UTC calendar day as YYYYMMDD, the date format collectBidDates takes. */
+function compactDate(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `${y}${m}${d}`;
 }
 
-export function collectDateRange(
-  startInput: string,
-  endInput: string,
-  maxDays = MAX_COLLECT_RANGE_DAYS,
-): string[] | null {
+/**
+ * The previous N days, latest first. The cron runs daily at UTC 00:00 and asks for two, so that
+ * the second run picks up changed and missed notices.
+ */
+export function getQueryDates(daysBack: number): string[] {
+  const dates: string[] = [];
+  const cursor = new Date();
+  for (let i = 0; i < daysBack; i++) {
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+    dates.push(compactDate(cursor));
+  }
+  return dates;
+}
+
+/** Every day from start to end, both inclusive (YYYY-MM-DD). Null for a bad, reversed or too long range. */
+export function collectDateRange(startInput: string, endInput: string): string[] | null {
+  const lastInput = endInput || startInput;
   const start = normalizeCollectDate(startInput);
-  const end = normalizeCollectDate(endInput || startInput);
+  const end = normalizeCollectDate(lastInput);
   if (start === null || end === null || start > end) return null;
 
   const dates: string[] = [];
-  const cursor = new Date(`${compactDateToIso(start)}T00:00:00.000Z`);
-  const endDate = new Date(`${compactDateToIso(end)}T00:00:00.000Z`);
+  const cursor = new Date(`${startInput}T00:00:00.000Z`);
+  const endDate = new Date(`${lastInput}T00:00:00.000Z`);
 
   while (cursor <= endDate) {
-    if (dates.length >= maxDays) return null;
-    const y = cursor.getUTCFullYear();
-    const m = String(cursor.getUTCMonth() + 1).padStart(2, "0");
-    const d = String(cursor.getUTCDate()).padStart(2, "0");
-    dates.push(`${y}${m}${d}`);
+    if (dates.length >= MAX_COLLECT_RANGE_DAYS) return null;
+    dates.push(compactDate(cursor));
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
 

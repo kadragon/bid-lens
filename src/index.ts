@@ -1,6 +1,5 @@
 import { Hono } from "hono";
-import { getQueryDates } from "./collector/client";
-import { collectBidDates } from "./collector/collect";
+import { collectBidDates, getQueryDates } from "./collector/collect";
 import type { Env } from "./types";
 import { adminRouter } from "./web/admin";
 import { webRouter } from "./web/routes";
