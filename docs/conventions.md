@@ -25,6 +25,7 @@ Keep `filter.ts` a pure function — no external dependencies, no IO. Add new ke
 
 - Filter rule change → add a new failing case to `filter.test.ts` (Red), confirm it fails, then implement (Green). **Never modify existing cases.**
 - D1 repo change → add an integration test to `test/repo.test.ts` (real D1 via `@cloudflare/vitest-plugin`).
+- KONEPS responses and sample notices in tests come from `test/koneps.ts` (`stubKoneps`, `bid`). The fake answers by day and feed, so a test does not depend on the order of the client's requests.
 - Mocking is disallowed by default — integration tests come first. Mock only external IO and non-deterministic dependencies.
 
 ## TypeScript
