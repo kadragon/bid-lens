@@ -15,7 +15,7 @@ src/
   types.ts          # Env binding types (DB, secrets)
   collector/        # External data collection — 나라장터 (KONEPS) OpenAPI
     client.ts       #   fetch + pagination + XML error-envelope handling
-    collect.ts      #   collection orchestration — client → filter → repo
+    collect.ts      #   collection orchestration — client → filter → repo, and the date lists to collect
     filter.ts       #   isTargetBid — pure function, no external dependencies
     types.ts        #   BidItem, API response types
   db/
