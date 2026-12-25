@@ -1,5 +1,6 @@
 import { classifySegments, type FilterRules } from "../collector/filter";
 import { type BidRow, CLOSED_STATUS_KEYWORDS, type SearchResult } from "../db/repo";
+import { escapeHtml, renderDocument } from "./page";
 import { type SearchQuery, searchPageUrl } from "./search-query";
 
 /** 배정예산(원) → X.X억원 */
@@ -28,14 +29,6 @@ export function contractMethodClass(name: string | null): string {
   if (name.includes("제한경쟁")) return "method-limited";
   if (name.includes("일반경쟁")) return "method-general";
   return "method-default";
-}
-
-export function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 function safeUrl(url: string): string {
@@ -75,45 +68,21 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts: Rende
   const rows = result.rows.map((row) => renderRow(row, opts, query.today)).join("\n");
   const pagination = renderPagination(query, result.page, totalPages);
 
-  return `<!DOCTYPE html>
-<html lang="ko">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>bid-lens — 대학 SW 용역 입찰공고</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  return renderDocument({
+    title: "bid-lens — 대학 SW 용역 입찰공고",
+    head: `<link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet" />
-  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" rel="stylesheet" />
-  <style>
-    :root {
-      --ink: #181d26;
-      --body: #333840;
-      --muted: #41454d;
-      --hairline: #dddddd;
-      --canvas: #ffffff;
-      --surface-soft: #f8fafc;
-      --primary: #181d26;
-      --primary-active: #0d1218;
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet" />`,
+    css: `:root {
       --link: #1b61c9;
       --link-active: #1a3866;
       --info-border: #458fff;
       --success: #006400;
       --success-bg: #f0faf0;
-      --r-sm: 6px;
-      --r-md: 10px;
-      --r-lg: 12px;
     }
-    *, *::before, *::after { box-sizing: border-box; }
     body {
       font-family: 'Inter', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      font-size: 14px;
       font-weight: 400;
-      line-height: 1.5;
-      margin: 0;
-      background: var(--canvas);
-      color: var(--body);
     }
     .container {
       max-width: 1280px;
@@ -340,11 +309,8 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts: Rende
       h1 { font-size: 22px; margin-bottom: 24px; }
       form { padding: 16px; flex-direction: column; }
       form input, .btn-primary, .btn-secondary { width: 100%; }
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
+    }`,
+    body: `<div class="container">
     <h1>대학 SW 용역 입찰공고</h1>
     <form method="GET" action="/">
       <input name="q" type="text" placeholder="공고명 검색" value="${escapeHtml(query.q)}" />
@@ -380,9 +346,8 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts: Rende
     </div></div>
     ${pagination}`
     }
-  </div>
-</body>
-</html>`;
+  </div>`,
+  });
 }
 
 function renderIndustryTags(raw: string | null, opts: RenderOpts): string {
