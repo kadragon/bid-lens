@@ -65,6 +65,14 @@ describe("admin auth", () => {
     expect(depth).toBe(0);
   });
 
+  // A value written into the form stays there and becomes part of the next collection.
+  it("leaves the collection form fields as the admin entered them", () => {
+    const script = renderAdminPage([]).match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
+
+    expect(script).toContain("new FormData(form)");
+    expect(script).not.toMatch(/\.value\s*=(?!=)/);
+  });
+
   it("shows one section per rule type, in a fixed order", () => {
     const types = [...renderAdminPage([]).matchAll(/name="rule_type" value="([^"]+)"/g)];
 
@@ -217,6 +225,7 @@ describe("admin daily collection", () => {
   it.each([
     ["/collect-day", { date: "2026-05-01" }],
     ["/collect", { startDate: "2026-05-01" }],
+    ["/collect", { startDate: "2026-05-01", endDate: "" }],
   ])("POST %s calls the configured KONEPS proxy with its key", async (path, data) => {
     const apiKey = crypto.randomUUID();
     const requests = stubKoneps({ "20260501": { bids: onePage() } });
