@@ -1,31 +1,36 @@
 {
   "name": "bid-lens",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@11.17.0",
   "scripts": {
     "CI": "pnpm typecheck && pnpm lint && pnpm test",
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "cf dev",
+    "deploy": "cf deploy",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "vitest run",
     "test:watch": "vitest",
     "filter:trial": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/filter-trial.mts",
-    "migrate:local": "wrangler d1 migrations apply bid-lens --local",
-    "migrate:remote": "wrangler d1 migrations apply bid-lens --remote"
+    "migrate:local": "cf d1 migrations apply 376cdbc3-2667-4f46-93c9-dd9ad0ef40e5 --local --persist-to .wrangler/state",
+    "migrate:remote": "cf d1 migrations apply 376cdbc3-2667-4f46-93c9-dd9ad0ef40e5",
+    "build": "cf build",
+    "cf-typegen": "cf workers types"
   },
   "dependencies": {
     "hono": "^5.0.5"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/vitest-plugin": "^1.13.2",
     "@cloudflare/workers-types": "^5.20261217.1",
+    "cf": "1.4.0",
     "lefthook": "^2.3.3",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.177.0"
+    "vite": "^7.3.8",
+    "vitest": "^5.1.2"
   }
 }

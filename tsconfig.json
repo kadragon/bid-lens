@@ -14,6 +14,12 @@
     "exactOptionalPropertyTypes": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*", "test/**/*"],
+  "include": [
+    "src/**/*",
+    "test/**/*",
+    "cloudflare.config.ts",
+    "vite.config.mts",
+    ".cloudflare/types"
+  ],
   "exclude": ["node_modules", "dist"]
 }

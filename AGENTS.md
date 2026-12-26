@@ -17,7 +17,7 @@ Cloudflare Workers (TypeScript, Hono) + D1. Cron UTC 00:00 (KST 09:00). Server-r
 
 ## Stack
 
-TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) · Biome (lint+format) · Vitest + `@cloudflare/vitest-plugin` (D1 integration) · lefthook (pre-commit) · wrangler.
+TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) · Biome (lint+format) · Vitest + `@cloudflare/vitest-plugin` (D1 integration) · lefthook (pre-commit).
 
 ## Critical Files
 
@@ -41,7 +41,7 @@ Violations block the commit. Each one has a mechanical enforcement mechanism.
 2. **D1 upsert PK `(bid_ntce_no, bid_ntce_ord)`** — the deduplication guarantee. Never break it. Enforced by the schema PK constraint.
 3. **pre-commit must be green** — typecheck + lint + test all pass. Enforced by `lefthook.yml`.
 4. **Never commit directly to `main`** — always branch first (`<type>/<slug>`). Enforced by git convention.
-5. **No secrets in code or git** — `.dev.vars` (local) and wrangler secrets (remote) only. Enforced by `.gitignore` + `.claudeignore`.
+5. **No secrets in code or git** — `.dev.vars` (local) and Worker secrets (remote, via the repo-pinned `cf`) only. Enforced by `.gitignore` + `.claudeignore`.
 6. **Agent Integrity** — never guess a value you have not directly verified; mark it `[unknown — read {source}]`.
 7. **`filter_rules` seed (`migrations/0002`) stays in sync with `DEFAULT_RULES` (`src/collector/filter.ts`)** — no drift. Enforced by `test/seed.test.ts` (seed rows exist, `getFilterRules` == `DEFAULT_RULES`, fallback masking blocked).
 
