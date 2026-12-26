@@ -79,6 +79,7 @@ Cron `0 0 * * *` (UTC) runs the `scheduled` handler automatically.
 - **Cron run recorded as failed:** at least one of the two days could not be collected. The error names the dates; the days that worked are saved. The next run retries only the newer day, so collect a failed older day again from `/admin`.
 - **Zero rows collected:** check whether the proxy returned an XML error envelope (it can happen even with `type=json`). `client.ts` handles that case, but the key or URL may have expired — verify the secrets.
 - **D1 migration failure:** reproduce locally with `migrate:local` and fix there. Never edit an existing migration; add a new file.
+- **Deploy aborted because of conflicts:** Non-interactive `cf deploy` can stop after a script API upload or conflicting dashboard edits. Check both deployment logs, the active Worker version and the D1 ledger before retrying. GitHub Actions may already have applied migrations. Compare remote settings with `cloudflare.config.ts` and reconcile intended changes through review. If an override is still necessary, obtain approval for a one-off deployment after checking the traffic split. Never add `--force` to automated deployments, as it can replace a traffic split and overwrite remote changes. Verify the active version and migration status afterward.
 - **Commit blocked by type/lint errors:** run `pnpm typecheck` or `pnpm lint:fix` directly to see the cause.
 
 ## Inspecting Data
