@@ -51,6 +51,7 @@
       "!**/node_modules",
       "!**/dist",
       "!**/.wrangler",
+      "!**/.cloudflare",
       "!**/*.d.ts",
       "!**/.agents",
       "!**/.claude",

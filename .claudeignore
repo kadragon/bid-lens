@@ -4,6 +4,7 @@ node_modules/
 # Build / runtime artifacts
 dist/
 .wrangler/
+.cloudflare/
 
 # Lockfiles (large, low signal)
 pnpm-lock.yaml

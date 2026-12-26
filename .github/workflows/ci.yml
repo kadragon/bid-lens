@@ -25,6 +25,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm CI
+      - run: pnpm build
 
   deploy:
     needs: CI
@@ -41,7 +42,7 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      # lifecycle 스크립트 미실행 — workerd 컴파일 불필요, wrangler CLI만 사용
+      # Use the pinned cf binary from the frozen install without lifecycle scripts.
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: D1 migrate
