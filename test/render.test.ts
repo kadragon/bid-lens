@@ -190,6 +190,17 @@ describe("renderPage search form", () => {
     expect(renderPage(result, baseQuery, visitor)).not.toContain("includeClosed=1");
   });
 
+  it("allows horizontal scrolling on the bid table's immediate wrapper", () => {
+    const html = renderPage(
+      { rows: [row({ bid_ntce_no: "scroll" })], total: 1, page: 1, pageSize: 20 },
+      baseQuery,
+      visitor,
+    );
+
+    expect(html).toMatch(/<div class="table-wrap">\s*<table>/);
+    expect(html).toMatch(/\.table-wrap\s*\{[^}]*overflow-x:\s*auto/);
+  });
+
   it("renders proposal request link column", () => {
     const result: SearchResult = {
       rows: [
