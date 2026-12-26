@@ -169,11 +169,10 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts: Rende
       letter-spacing: 0.16px;
       margin-bottom: 12px;
     }
-    .scroll-x { overflow-x: auto; }
     .table-wrap {
       border: 1px solid var(--hairline);
       border-radius: var(--r-md);
-      overflow: hidden;
+      overflow-x: auto;
       background: var(--canvas);
     }
     table { width: 100%; border-collapse: collapse; }
@@ -328,7 +327,7 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts: Rende
     ${
       result.rows.length === 0
         ? '<div class="no-results">결과가 없습니다.</div>'
-        : `<div class="scroll-x"><div class="table-wrap">
+        : `<div class="table-wrap">
       <table>
         <thead>
           <tr>
@@ -343,7 +342,7 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts: Rende
         </thead>
         <tbody>${rows}</tbody>
       </table>
-    </div></div>
+    </div>
     ${pagination}`
     }
   </div>`,
