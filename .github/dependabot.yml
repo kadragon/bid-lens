@@ -8,6 +8,10 @@ updates:
       dependencies:
         patterns:
           - "*"
+      security-updates:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -15,5 +19,9 @@ updates:
       interval: "weekly"
     groups:
       actions:
+        patterns:
+          - "*"
+      security-updates:
+        applies-to: security-updates
         patterns:
           - "*"

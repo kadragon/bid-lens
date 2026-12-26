@@ -35,7 +35,7 @@ pnpm filter:trial --samples test/fixtures/filter-samples.json --draft draft.json
 ## pnpm Configuration
 
 The pnpm version is pinned once, in `package.json` `"packageManager"`. CI (`pnpm/action-setup`) and
-Cloudflare Workers Builds both read it — never re-pin a version in `.github/workflows/CI.yml`. A CI
+Cloudflare Workers Builds both read it — never re-pin a version in `.github/workflows/ci.yml`. A CI
 pnpm older than the one that wrote the lockfile fails `pnpm install --frozen-lockfile` with
 `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`.
 
