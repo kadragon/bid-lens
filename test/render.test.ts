@@ -116,6 +116,14 @@ describe("renderStatusBadge", () => {
     expect(renderStatusBadge("", null, TODAY)).toBe("");
   });
 
+  it("marks expired notices as closed even without a status", () => {
+    for (const status of ["", null]) {
+      expect(renderStatusBadge(status, "2026-05-28", TODAY)).toContain(
+        '<span class="badge badge-closed">마감</span>',
+      );
+    }
+  });
+
   it("renders closed statuses", () => {
     for (const status of ["마감", "취소", "종료", "개찰"]) {
       expect(renderStatusBadge(status, null, TODAY)).toContain("badge-closed");

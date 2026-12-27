@@ -37,14 +37,15 @@ function safeUrl(url: string): string {
 }
 
 export function renderStatusBadge(
-  status: string | null,
+  rawStatus: string | null,
   closeDate: string | null,
   today: string,
 ): string {
+  const isExpired = closeDate && closeDate < today;
+  const status = rawStatus || (isExpired ? "마감" : "");
   if (!status) return "";
   let cls = "badge-default";
 
-  const isExpired = closeDate && closeDate !== "" && closeDate < today;
   const isClosedStatus = CLOSED_STATUS_KEYWORDS.some((kw) => status.includes(kw));
 
   if (isClosedStatus || isExpired) {
