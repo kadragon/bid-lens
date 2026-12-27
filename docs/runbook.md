@@ -36,10 +36,11 @@ pnpm filter:trial --samples test/fixtures/filter-samples.json --draft draft.json
 
 ## pnpm Configuration
 
-The pnpm version is pinned once, in `package.json` `"packageManager"`. CI (`pnpm/action-setup`) and
-Cloudflare Workers Builds both read it — never re-pin a version in `.github/workflows/ci.yml`. A CI
-pnpm older than the one that wrote the lockfile fails `pnpm install --frozen-lockfile` with
-`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`.
+Both GitHub Actions jobs install the `packageManager` spec from `package.json` with
+`npm install` under `$RUNNER_TEMP/pnpm` before `setup-node` looks up the pnpm store.
+Only the CI job enables symlinked executables for the frozen dependency install.
+Cloudflare Workers Builds also reads `packageManager`. Keep the version in one place.
+An older pnpm can fail `pnpm install --frozen-lockfile` with `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`.
 
 pnpm settings live in `pnpm-workspace.yaml` (`overrides`, `allowBuilds`). The `pnpm` field in
 `package.json` is **not read** by pnpm ≥10 — moving settings there silently disables them.

@@ -9,9 +9,10 @@ beforeAll(async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  await env.DB.prepare("DELETE FROM bids").run();
 });
 
 function testEnv(): Env {
@@ -24,6 +25,29 @@ function testEnv(): Env {
 }
 
 describe("scheduled collection", () => {
+  it("saves matching bids but fails the day when a newly reported page is unavailable", async () => {
+    vi.useFakeTimers({ now: new Date("2026-05-03T00:00:00.000Z"), toFake: ["Date"] });
+    stubKoneps({
+      "20260502": {
+        bids: {
+          preflightCount: 500,
+          totalCount: 501,
+          pages: [
+            [bid({ bidNtceNo: "kept" }), bid({ bidNtceNo: "skip", bsnsDivNm: "물품" })],
+            new Response(null, { status: 503 }),
+          ],
+        },
+        attachments: onePage(),
+      },
+      "20260501": { bids: onePage() },
+    });
+
+    const run = worker.scheduled({} as ScheduledEvent, testEnv(), createExecutionContext());
+    await expect(run).rejects.toThrow(/실패: 20260502$/);
+    const saved = await searchBids(env.DB, { includeClosed: true });
+    expect(saved.rows.map((row) => row.bid_ntce_no)).toEqual(["kept"]);
+  });
+
   it("asks the configured KONEPS proxy for the previous two days", async () => {
     vi.useFakeTimers({ now: new Date("2026-05-03T00:00:00.000Z"), toFake: ["Date"] });
     const requests = stubKoneps({

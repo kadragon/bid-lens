@@ -14,6 +14,16 @@ export interface BidClientConfig {
   apiKey: string;
 }
 
+/** A later page failed, but earlier pages can still be filtered and saved. */
+export class PartialBidError extends Error {
+  readonly items: BidItem[];
+
+  constructor(items: BidItem[], cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.items = items;
+  }
+}
+
 export interface FetchBidsProgress {
   page: number;
   totalPages: number;
@@ -139,11 +149,16 @@ async function fetchProposalRequestAttachments(
     { inqryDiv: "1", inqryBgnDt: startDt, inqryEndDt: endDt },
   );
 
-  for await (const { items } of pages) {
-    for (const item of items) {
-      const attachment = extractProposalRequestAttachment(item);
-      if (attachment) attachments.set(bidKey(item.bidNtceNo, item.bidNtceOrd), attachment);
+  try {
+    for await (const { items } of pages) {
+      for (const item of items) {
+        const attachment = extractProposalRequestAttachment(item);
+        if (attachment) attachments.set(bidKey(item.bidNtceNo, item.bidNtceOrd), attachment);
+      }
     }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`[bid-client] proposal attachment feed incomplete: ${message}`);
   }
 
   return attachments;
@@ -165,25 +180,27 @@ export async function fetchBids(
     bidNtceEndDt: endDt,
   });
 
-  for await (const { page, totalPages, totalCount, items } of pages) {
-    results.push(...items);
-    dayTotal = totalCount;
-    await onProgress?.({ page, totalPages, fetched: results.length, totalCount });
+  let failure: PartialBidError | undefined;
+  try {
+    for await (const { page, totalPages, totalCount, items } of pages) {
+      results.push(...items);
+      dayTotal = totalCount;
+      await onProgress?.({ page, totalPages, fetched: results.length, totalCount });
+    }
+  } catch (err) {
+    if (results.length === 0) throw err;
+    failure = new PartialBidError(results, err);
   }
   if (dayTotal === 0) return [];
 
-  try {
-    const attachments = await fetchProposalRequestAttachments(config, startDt, endDt);
-    for (const item of results) {
-      const attachment = attachments.get(bidKey(item.bidNtceNo, item.bidNtceOrd));
-      if (!attachment) continue;
-      item.proposalRequestFileNm = attachment.fileName;
-      item.proposalRequestUrl = attachment.url;
-    }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn(`[bid-client] proposal attachment merge skipped: ${message}`);
+  const attachments = await fetchProposalRequestAttachments(config, startDt, endDt);
+  for (const item of results) {
+    const attachment = attachments.get(bidKey(item.bidNtceNo, item.bidNtceOrd));
+    if (!attachment) continue;
+    item.proposalRequestFileNm = attachment.fileName;
+    item.proposalRequestUrl = attachment.url;
   }
 
+  if (failure) throw failure;
   return results;
 }

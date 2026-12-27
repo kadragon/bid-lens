@@ -25,6 +25,7 @@ export function bid(over: Partial<BidItem> & Pick<BidItem, "bidNtceNo">): BidIte
 }
 
 interface Feed {
+  preflightCount?: number;
   header?: BidApiResponseHeader;
   totalCount: number | string | null;
   /** The `items` value of each page. KONEPS answers an empty page with null or a string. */
@@ -67,10 +68,12 @@ export function stubKoneps(
 
     const preflight = params.get("numOfRows") === "1";
     const items = preflight ? [] : feed.pages[Number(params.get("pageNo")) - 1];
+    if (items instanceof Response) return items;
+    const totalCount = preflight ? (feed.preflightCount ?? feed.totalCount) : feed.totalCount;
     return Response.json({
       response: {
         header: feed.header ?? { resultCode: "00", resultMsg: "OK" },
-        body: { items, numOfRows: 500, pageNo: 1, totalCount: feed.totalCount },
+        body: { items, numOfRows: 500, pageNo: 1, totalCount },
       },
     });
   });

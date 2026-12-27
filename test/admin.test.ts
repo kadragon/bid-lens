@@ -45,6 +45,16 @@ afterEach(() => {
 });
 
 describe("admin auth", () => {
+  it("accepts the original single-byte encoding from older clients", async () => {
+    const password = "café:été";
+    const res = await adminRouter.request(
+      "/",
+      { headers: { Authorization: `Basic ${btoa(`admin:${password}`)}` } },
+      { ...testEnv, ADMIN_PASSWORD: password },
+    );
+    expect(res.status).toBe(200);
+  });
+
   it("includes SVG favicon link in head", () => {
     const html = renderAdminPage([]);
 
@@ -137,6 +147,33 @@ describe("admin auth", () => {
 });
 
 describe("admin daily collection", () => {
+  it("counts saved bids and reports a failed day when the added page is unavailable", async () => {
+    stubKoneps({
+      "20260501": {
+        bids: {
+          preflightCount: 500,
+          totalCount: 501,
+          pages: [[bid({ bidNtceNo: "partial" })], new Response(null, { status: 503 })],
+        },
+        attachments: onePage(),
+      },
+    });
+
+    const res = await adminRouter.request("/collect", form({ startDate: "2026-05-01" }), testEnv);
+    const events = (await res.text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(events).toContainEqual(expect.objectContaining({ type: "day-error", date: "20260501" }));
+    expect(events.at(-1)).toEqual({
+      type: "complete",
+      fetched: 1,
+      filtered: 1,
+      upserted: 1,
+      errors: 1,
+    });
+  });
+
   it.each([
     [{ type: "fatal", error: "Stopped" }, "Stopped"],
     [null, "수집이 완료되기 전에 연결이 끊겼습니다."],
