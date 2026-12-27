@@ -120,7 +120,8 @@ describe("search pagination", () => {
     };
 
     const first = await webRouter.request(`/?${new URLSearchParams(filters)}`, {}, testEnv);
-    const next = (await first.text()).match(/<a href="([^"]+)">›<\/a>/)?.[1] ?? "";
+    const next =
+      (await first.text()).match(/<a href="([^"]+)" aria-label="다음 페이지">›<\/a>/)?.[1] ?? "";
     expect(Object.fromEntries(new URL(next, "https://bid-lens.example").searchParams)).toEqual({
       ...filters,
       page: "2",
@@ -324,7 +325,7 @@ describe("includeClosed query param wiring", () => {
 describe("admin controls on GET /", () => {
   const password = crypto.randomUUID(); // no literal — secret scanners flag one
   const adminEnv: Env = { ...testEnv, ADMIN_PASSWORD: password };
-  const ADMIN_CONTROL = 'action="/admin/rules"';
+  const ADMIN_CONTROL = 'action="/admin/rules';
 
   async function loginCookie(): Promise<string> {
     const res = await adminRouter.request(
@@ -345,7 +346,9 @@ describe("admin controls on GET /", () => {
   });
 
   it("shows them for the session cookie issued by /admin", async () => {
-    expect(await listPage(await loginCookie(), adminEnv)).toContain(ADMIN_CONTROL);
+    expect(await listPage(await loginCookie(), adminEnv)).toContain(
+      'action="/admin/rules#bid-open"',
+    );
   });
 
   it("hides them without a cookie or with a wrong one", async () => {

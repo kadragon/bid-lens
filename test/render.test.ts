@@ -197,6 +197,19 @@ describe("renderPage search form", () => {
     expect(html).toContain('name="includeClosed" value="1" checked');
   });
 
+  it("names the page directions and exposes the current page", () => {
+    const html = renderPage(
+      { rows: [row({ bid_ntce_no: "a" })], total: 50, page: 2, pageSize: 20 },
+      baseQuery,
+      visitor,
+    );
+
+    expect(html).toContain('<nav class="pagination" aria-label="공고 페이지">');
+    expect(html).toContain('aria-label="이전 페이지">‹</a>');
+    expect(html).toContain('aria-current="page">2</span>');
+    expect(html).toContain('aria-label="다음 페이지">›</a>');
+  });
+
   it("preserves closed filter in pagination only when set", () => {
     const result: SearchResult = {
       rows: [row({ bid_ntce_no: "a" })],
@@ -233,16 +246,23 @@ describe("renderPage search form", () => {
     expect(renderPage(result, baseQuery, visitor)).toContain("2.3억원");
   });
 
-  it("renders proposal request link column", () => {
+  it("distinguishes proposal links with the same filename by notice", () => {
     const result: SearchResult = {
       rows: [
         row({
           bid_ntce_no: "rfp",
+          bid_ntce_nm: '플랫폼 "A&B"',
           proposal_request_file_nm: "기술제안서.hwp",
           proposal_request_url: "https://example.com/rfp",
         }),
+        row({
+          bid_ntce_no: "rfp2",
+          bid_ntce_nm: null,
+          proposal_request_file_nm: "기술제안서.hwp",
+          proposal_request_url: "https://example.com/rfp2",
+        }),
       ],
-      total: 1,
+      total: 2,
       page: 1,
       pageSize: 20,
     };
@@ -250,8 +270,9 @@ describe("renderPage search form", () => {
 
     expect(html).toContain("<th>제안</th>");
     expect(html).toContain(
-      '<a class="proposal-link" href="https://example.com/rfp" target="_blank" rel="noopener noreferrer" title="기술제안서.hwp">보기</a>',
+      '<a class="proposal-link" href="https://example.com/rfp" target="_blank" rel="noopener noreferrer" title="기술제안서.hwp" aria-label="제안 첨부파일 보기 — 플랫폼 &quot;A&amp;B&quot; (rfp)">보기</a>',
     );
+    expect(html).toContain('aria-label="제안 첨부파일 보기 — rfp2"');
   });
 });
 
@@ -262,6 +283,34 @@ describe("renderPage output escaping", () => {
       baseQuery,
       visitor,
     );
+
+  it("returns to the affected notice after an industry exclusion", () => {
+    const notice = row({ bid_ntce_no: "A&B", bidprc_psbl_indstryty_nm: "컴퓨터" });
+    const html = renderPage({ rows: [notice], total: 1, page: 1, pageSize: 20 }, baseQuery, {
+      ...visitor,
+      isAdmin: true,
+    });
+
+    expect(html).toContain('action="/admin/rules#bid-A%26B"');
+    expect(html).toContain('id="bid-A&amp;B" tabindex="-1"');
+  });
+
+  it("names each admin exclusion button after its industry", () => {
+    const notice = row({
+      bid_ntce_no: "industries",
+      bidprc_psbl_indstryty_nm: '소프트웨어 "A&B",컴퓨터',
+    });
+    const html = renderPage({ rows: [notice], total: 1, page: 1, pageSize: 20 }, baseQuery, {
+      ...visitor,
+      isAdmin: true,
+    });
+
+    const buttons = html.match(/<button [^>]*class="ind-x-btn"[^>]*>/g);
+    expect(buttons).toEqual([
+      expect.stringContaining('aria-label="소프트웨어 &quot;A&amp;B&quot; 업종 제외 규칙 추가"'),
+      expect.stringContaining('aria-label="컴퓨터 업종 제외 규칙 추가"'),
+    ]);
+  });
 
   it("escapes the notice date", () => {
     expect(page({ bid_ntce_date: "<2026>" })).toContain('<td class="ntce-date">&lt;2026&gt;</td>');

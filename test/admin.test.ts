@@ -83,6 +83,31 @@ describe("admin auth", () => {
     expect(html).not.toMatch(/\.value\s*=(?!=)/);
   });
 
+  it("identifies the section and pattern in rule control names", () => {
+    const html = renderAdminPage([
+      { id: 1, rule_type: "dmnd_include", pattern: 'A"B', enabled: 1, created_at: "" },
+      { id: 2, rule_type: "dmnd_exclude", pattern: 'A"B', enabled: 0, created_at: "" },
+    ]);
+
+    expect(html).toContain('aria-label="수요기관 포함 A&quot;B 비활성화"');
+    expect(html).toContain('aria-label="수요기관 제외 A&quot;B 활성화"');
+    expect(html).toContain('aria-label="수요기관 제외 A&quot;B 삭제"');
+    expect(html).toContain('aria-label="수요기관 포함 패턴 추가"');
+    expect(html).toContain('aria-label="수요기관 제외 규칙 추가"');
+  });
+
+  it("returns rule posts to controls that survive the redirect", () => {
+    const html = renderAdminPage([
+      { id: 42, rule_type: "industry_exclude", pattern: "sample", enabled: 1, created_at: "" },
+    ]);
+
+    expect(html).toContain('action="/admin/rules/42/toggle#toggle-42"');
+    expect(html).toContain('<button id="toggle-42"');
+    expect(html).toContain('action="/admin/rules/42/delete#add-industry_exclude"');
+    expect(html).toContain('action="/admin/rules#add-industry_exclude"');
+    expect(html).toContain('<input id="add-industry_exclude" name="pattern"');
+  });
+
   it("shows one section per rule type, in a fixed order", () => {
     const types = [...renderAdminPage([]).matchAll(/name="rule_type" value="([^"]+)"/g)];
 
@@ -182,9 +207,14 @@ describe("admin daily collection", () => {
     const events = [{ type: "start", totalDays: 1 }, last].filter(Boolean);
     const response = new Response(events.map((event) => `${JSON.stringify(event)}\n`).join(""));
     const status = { textContent: "" };
+    class Button {
+      disabled = false;
+      ariaDisabled: string | null = null;
+    }
+    const button = new Button();
     const form = {
       reportValidity: () => true,
-      querySelector: () => null,
+      querySelector: () => button,
       addEventListener: vi.fn(),
     };
     const document = {
@@ -193,11 +223,20 @@ describe("admin daily collection", () => {
     };
 
     // Exercise the script served to the browser with a local form and NDJSON response.
-    const script = renderAdminPage([]).split("<script>")[1]?.split("</script>")[0] ?? "";
+    const html = renderAdminPage([]);
+    expect(html).toContain('<span id="collect-status" role="status" aria-atomic="true"></span>');
+    const script = html.split("<script>")[1]?.split("</script>")[0] ?? "";
     const run = new Function("document", "fetch", "HTMLButtonElement", script);
-    run(document, async () => response, class {});
+    const fetch = vi.fn(async () => response);
+    run(document, fetch, Button);
     const submit = form.addEventListener.mock.calls[0]?.[1];
+    const pending = submit({ preventDefault() {} });
+    expect(button.disabled).toBe(false);
+    expect(button.ariaDisabled).toBe("true");
     await submit({ preventDefault() {} });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await pending;
+    expect(button.ariaDisabled).toBe("false");
     expect(status.textContent).toContain(expected);
   });
 

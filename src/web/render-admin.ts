@@ -29,18 +29,21 @@ const RULE_SECTIONS: Record<RuleType, RuleSection> = {
   },
 };
 
-function renderRule(rule: FilterRuleRow): string {
+function renderRule(rule: FilterRuleRow, section: RuleSection): string {
   const enabled = rule.enabled === 1;
+  const name = escapeHtml(`${section.label} ${rule.pattern}`);
+  const action = enabled ? "비활성화" : "활성화";
   const targetEnabled = enabled ? "0" : "1";
+  // The browser carries the action fragment through the redirect back to the list.
   return `<li class="rule${enabled ? "" : " rule-off"}">
   <span class="rule-pattern">${escapeHtml(rule.pattern)}</span>
   <span class="rule-actions">
-    <form method="POST" action="/admin/rules/${rule.id}/toggle">
+    <form method="POST" action="/admin/rules/${rule.id}/toggle#toggle-${rule.id}">
       <input type="hidden" name="enabled" value="${targetEnabled}" />
-      <button type="submit" class="btn-ghost">${enabled ? "비활성화" : "활성화"}</button>
+      <button id="toggle-${rule.id}" type="submit" class="btn-ghost" aria-label="${name} ${action}">${action}</button>
     </form>
-    <form method="POST" action="/admin/rules/${rule.id}/delete" onsubmit="return confirm('삭제할까요?')">
-      <button type="submit" class="btn-ghost btn-danger">삭제</button>
+    <form method="POST" action="/admin/rules/${rule.id}/delete#add-${escapeHtml(rule.rule_type)}" onsubmit="return confirm('삭제할까요?')">
+      <button type="submit" class="btn-ghost btn-danger" aria-label="${name} 삭제">삭제</button>
     </form>
   </span>
 </li>`;
@@ -49,17 +52,17 @@ function renderRule(rule: FilterRuleRow): string {
 function renderGroup(type: string, section: RuleSection, rules: FilterRuleRow[]): string {
   const items =
     rules.length > 0
-      ? `<ul class="rules">${rules.map(renderRule).join("\n")}</ul>`
+      ? `<ul class="rules">${rules.map((rule) => renderRule(rule, section)).join("\n")}</ul>`
       : '<p class="empty">규칙 없음 — 이 조건은 비활성</p>';
 
   return `<section class="group">
   <h2>${escapeHtml(section.label)} <code>${escapeHtml(type)}</code></h2>
   <p class="hint">${escapeHtml(section.hint)}</p>
   ${items}
-  <form method="POST" action="/admin/rules" class="add">
+  <form method="POST" action="/admin/rules#add-${escapeHtml(type)}" class="add">
     <input type="hidden" name="rule_type" value="${escapeHtml(type)}" />
-    <input name="pattern" type="text" placeholder="패턴 추가" required />
-    <button type="submit" class="btn-primary">추가</button>
+    <input id="add-${escapeHtml(type)}" name="pattern" type="text" placeholder="패턴 추가" aria-label="${escapeHtml(section.label)} 패턴 추가" required />
+    <button type="submit" class="btn-primary" aria-label="${escapeHtml(section.label)} 규칙 추가">추가</button>
   </form>
 </section>`;
 }
@@ -102,7 +105,8 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
       border: 1px solid var(--hairline); border-radius: var(--r-sm);
       padding: 0 12px; height: 38px; font-size: 14px; font-family: inherit; color: var(--ink);
     }
-    .collect-progress[hidden] { display: none; }
+    /* Keep the empty live region mounted before the first message arrives. */
+    .collect-progress:has(#collect-status:empty) { height: 0; border: 0; margin: 0; }
     .collect-progress {
       margin-top: 16px; border: 1px solid var(--hairline); border-radius: var(--r-md);
       background: var(--canvas); overflow: hidden;
@@ -114,6 +118,7 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
     }
     .progress-bar { height: 6px; background: var(--surface-soft); }
     .progress-fill { width: 0%; height: 100%; background: var(--primary); transition: width 160ms ease; }
+    @media (prefers-reduced-motion: reduce) { .progress-fill { transition: none; } }
     .progress-log {
       list-style: none; margin: 0; padding: 4px 0; max-height: 220px; overflow: auto;
     }
@@ -136,10 +141,9 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
       padding: 8px 12px; border: 1px solid var(--hairline); border-radius: var(--r-sm);
       margin-bottom: 6px; background: var(--surface-soft);
     }
-    .rule-off { opacity: 0.5; }
     .rule-off .rule-pattern { text-decoration: line-through; }
-    .rule-pattern { font-weight: 500; color: var(--ink); }
-    .rule-actions { display: flex; gap: 6px; }
+    .rule-pattern { overflow-wrap: anywhere; font-weight: 500; color: var(--ink); }
+    .rule-actions { display: flex; flex-wrap: wrap; gap: 6px; }
     .rule-actions form { display: inline; margin: 0; }
     .empty { font-size: 13px; color: var(--muted); margin: 0 0 16px; font-style: italic; }
     .add { display: flex; gap: 8px; }
@@ -182,10 +186,10 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
         </label>
         <button type="submit" class="btn-primary">수집</button>
       </form>
-      <div class="collect-progress" id="collect-progress" hidden>
+      <div class="collect-progress" id="collect-progress">
         <div class="progress-head">
-          <span id="collect-status">대기</span>
-          <span id="collect-total" class="muted">0/0</span>
+          <span id="collect-status" role="status" aria-atomic="true"></span>
+          <span id="collect-total" class="muted"></span>
         </div>
         <div class="progress-bar"><div class="progress-fill" id="collect-fill"></div></div>
         <ul class="progress-log" id="collect-log"></ul>
@@ -196,12 +200,11 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
   <script>
     (() => {
       const form = document.querySelector("[data-collect-form]");
-      const progress = document.getElementById("collect-progress");
       const status = document.getElementById("collect-status");
       const total = document.getElementById("collect-total");
       const fill = document.getElementById("collect-fill");
       const log = document.getElementById("collect-log");
-      if (!form || !progress || !status || !total || !fill || !log) return;
+      if (!form || !status || !total || !fill || !log) return;
 
       const rows = new Map();
       let totalDays = 0;
@@ -281,9 +284,9 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
 
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (!form.reportValidity()) return;
         const button = form.querySelector("button[type=submit]");
-        progress.hidden = false;
+        if (button.ariaDisabled === "true" || !form.reportValidity()) return;
+        button.ariaDisabled = "true";
         status.textContent = "연결 중";
         complete = false;
         totalDays = 0;
@@ -291,7 +294,6 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
         rows.clear();
         log.textContent = "";
         setProgress();
-        if (button instanceof HTMLButtonElement) button.disabled = true;
 
         try {
           const response = await fetch(form.action, {
@@ -319,7 +321,7 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
         } catch (err) {
           status.textContent = err instanceof Error ? err.message : String(err);
         } finally {
-          if (button instanceof HTMLButtonElement) button.disabled = false;
+          button.ariaDisabled = "false";
         }
       });
     })();

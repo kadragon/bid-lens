@@ -266,7 +266,7 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts: Rende
     }
     .ind-chip-excl {
       background: var(--surface-soft); color: var(--muted);
-      text-decoration: line-through; opacity: 0.65;
+      text-decoration: line-through;
     }
     .ind-match-badge {
       font-size: 10px; font-weight: 500;
@@ -351,7 +351,8 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts: Rende
   });
 }
 
-function renderIndustryTags(raw: string | null, opts: RenderOpts): string {
+function renderIndustryTags(row: BidRow, opts: RenderOpts): string {
+  const raw = row.bidprc_psbl_indstryty_nm;
   if (!raw) return "";
 
   const segments = classifySegments(raw, opts.filterRules).filter((s) => s.segment);
@@ -371,10 +372,10 @@ function renderIndustryTags(raw: string | null, opts: RenderOpts): string {
 
     let xBtn = "";
     if (opts.isAdmin && !info.excluded) {
-      xBtn = `<form method="POST" action="/admin/rules" class="ind-x-form">
+      xBtn = `<form method="POST" action="/admin/rules#bid-${encodeURIComponent(row.bid_ntce_no)}" class="ind-x-form">
           <input type="hidden" name="rule_type" value="industry_exclude" />
           <input type="hidden" name="pattern" value="${escapeHtml(info.segment)}" />
-          <button type="submit" class="ind-x-btn" title="업종 제외 규칙 추가 (다음 수집부터 적용)">✕</button>
+          <button type="submit" class="ind-x-btn" aria-label="${segHtml} 업종 제외 규칙 추가" title="업종 제외 규칙 추가 (다음 수집부터 적용)">✕</button>
         </form>`;
     }
 
@@ -425,16 +426,17 @@ function renderHistoryBadges(row: BidRow): string {
 }
 
 function renderRow(row: BidRow, opts: RenderOpts, today: string): string {
+  const target = opts.isAdmin ? ` id="bid-${escapeHtml(row.bid_ntce_no)}" tabindex="-1"` : "";
   return `<tr>
   <td>${renderStatusBadge(row.bid_ntce_sttus_nm, row.bid_clse_date, today)}</td>
-  <td class="title-cell">
+  <td class="title-cell"${target}>
     ${
       row.bid_ntce_url
         ? `<a href="${safeUrl(row.bid_ntce_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(row.bid_ntce_nm ?? "-")}</a>`
         : escapeHtml(row.bid_ntce_nm ?? "-")
     }
     ${renderHistoryBadges(row)}
-    ${renderIndustryTags(row.bidprc_psbl_indstryty_nm, opts)}
+    ${renderIndustryTags(row, opts)}
   </td>
   <td>${renderProposalLink(row)}</td>
   <td>${escapeHtml(row.dmnd_instt_nm ?? "-")}</td>
@@ -447,7 +449,8 @@ function renderRow(row: BidRow, opts: RenderOpts, today: string): string {
 function renderProposalLink(row: BidRow): string {
   if (!row.proposal_request_url) return "";
   const title = row.proposal_request_file_nm ?? "제안 첨부파일";
-  return `<a class="proposal-link" href="${safeUrl(row.proposal_request_url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(title)}">보기</a>`;
+  const notice = row.bid_ntce_nm ? `${row.bid_ntce_nm} (${row.bid_ntce_no})` : row.bid_ntce_no;
+  return `<a class="proposal-link" href="${safeUrl(row.proposal_request_url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(title)}" aria-label="제안 첨부파일 보기 — ${escapeHtml(notice)}">보기</a>`;
 }
 
 function renderPagination(query: SearchQuery, currentPage: number, totalPages: number): string {
@@ -466,14 +469,14 @@ function renderPagination(query: SearchQuery, currentPage: number, totalPages: n
   const items = pages
     .map((p) => {
       if (p === "…") return "<span>…</span>";
-      if (p === currentPage) return `<span class="active">${p}</span>`;
+      if (p === currentPage) return `<span class="active" aria-current="page">${p}</span>`;
       return `<a href="${searchPageUrl(query, p)}">${p}</a>`;
     })
     .join("\n");
 
-  return `<div class="pagination">
-  ${currentPage > 1 ? `<a href="${searchPageUrl(query, currentPage - 1)}">‹</a>` : ""}
+  return `<nav class="pagination" aria-label="공고 페이지">
+  ${currentPage > 1 ? `<a href="${searchPageUrl(query, currentPage - 1)}" aria-label="이전 페이지">‹</a>` : ""}
   ${items}
-  ${currentPage < totalPages ? `<a href="${searchPageUrl(query, currentPage + 1)}">›</a>` : ""}
-</div>`;
+  ${currentPage < totalPages ? `<a href="${searchPageUrl(query, currentPage + 1)}" aria-label="다음 페이지">›</a>` : ""}
+</nav>`;
 }
