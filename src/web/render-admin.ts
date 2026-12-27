@@ -139,7 +139,6 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
       padding: 8px 12px; border: 1px solid var(--hairline); border-radius: var(--r-sm);
       margin-bottom: 6px; background: var(--surface-soft);
     }
-    .rule-off { opacity: 0.5; }
     .rule-off .rule-pattern { text-decoration: line-through; }
     .rule-pattern { font-weight: 500; color: var(--ink); }
     .rule-actions { display: flex; gap: 6px; }

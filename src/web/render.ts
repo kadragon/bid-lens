@@ -266,7 +266,7 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts: Rende
     }
     .ind-chip-excl {
       background: var(--surface-soft); color: var(--muted);
-      text-decoration: line-through; opacity: 0.65;
+      text-decoration: line-through;
     }
     .ind-match-badge {
       font-size: 10px; font-weight: 500;
