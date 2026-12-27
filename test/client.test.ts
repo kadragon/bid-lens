@@ -128,6 +128,23 @@ describe("fetchBids paging", () => {
     ]);
   });
 
+  it("reads a new last page when the bid count grows after preflight", async () => {
+    const first = Array.from({ length: 500 }, (_, i) => bid({ bidNtceNo: String(i) }));
+    const last = bid({ bidNtceNo: "late" });
+    const feed = { totalCount: first.length, pages: [first, [last]] };
+    stubKoneps({ "20260501": { bids: feed, attachments: onePage() } });
+    const progress: unknown[] = [];
+
+    const result = await fetchBids(config, "202605010000", "202605012359", (event) => {
+      progress.push(event);
+      if (event.page === 0) feed.totalCount++;
+    });
+
+    expect(result).toHaveLength(501);
+    expect(result.at(-1)).toEqual(last);
+    expect(progress.at(-1)).toEqual({ page: 2, totalPages: 2, fetched: 501, totalCount: 501 });
+  });
+
   it("stops after the preflight when the day has no bids", async () => {
     const requests = stubKoneps({ "20260501": { bids: onePage() } });
     const progress: unknown[] = [];
