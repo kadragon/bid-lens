@@ -1,6 +1,6 @@
 import { getFilterRules, upsertBids } from "../db/repo";
 import type { Env } from "../types";
-import { fetchBids } from "./client";
+import { fetchBids, PartialBidError } from "./client";
 import { DEFAULT_RULES, isTargetBid } from "./filter";
 
 const MAX_COLLECT_RANGE_DAYS = 7;
@@ -97,23 +97,33 @@ export async function collectBidDates(
     console.log(`${logPrefix} 날짜창: ${startDt}~${endDt}`);
     await onProgress?.({ type: "day-start", date, dayIndex: index + 1 });
 
+    const result: CollectDayResult = { date, fetched: 0, filtered: 0, upserted: 0 };
     try {
       const allItems = await fetchBids(config, startDt, endDt, (progress) =>
         onProgress?.({ type: "page", date, ...progress }),
-      );
+      ).catch((err: unknown) => {
+        if (!(err instanceof PartialBidError)) throw err;
+        result.error = err.message;
+        return err.items;
+      });
       const filtered = allItems.filter((item) => isTargetBid(item, rules));
       console.log(`${logPrefix} ${date}: 전체 ${allItems.length}건 → 필터 후 ${filtered.length}건`);
 
       const upserted = filtered.length > 0 ? await upsertBids(env.DB, filtered) : 0;
       if (filtered.length > 0) console.log(`${logPrefix} ${date}: ${upserted}건 upsert`);
-      const result = { date, fetched: allItems.length, filtered: filtered.length, upserted };
-      results.push(result);
-      await onProgress?.({ type: "day-complete", ...result });
+      result.fetched = allItems.length;
+      result.filtered = filtered.length;
+      result.upserted = upserted;
     } catch (err) {
-      const error = err instanceof Error ? err.message : String(err);
-      console.error(`${logPrefix} ${date} 수집 실패:`, error);
-      results.push({ date, fetched: 0, filtered: 0, upserted: 0, error });
-      await onProgress?.({ type: "day-error", date, error });
+      result.error = err instanceof Error ? err.message : String(err);
+    }
+
+    results.push(result);
+    if (result.error !== undefined) {
+      console.error(`${logPrefix} ${date} 수집 실패:`, result.error);
+      await onProgress?.({ type: "day-error", date, error: result.error });
+    } else {
+      await onProgress?.({ type: "day-complete", ...result });
     }
   }
 
