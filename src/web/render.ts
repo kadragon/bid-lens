@@ -469,14 +469,14 @@ function renderPagination(query: SearchQuery, currentPage: number, totalPages: n
   const items = pages
     .map((p) => {
       if (p === "…") return "<span>…</span>";
-      if (p === currentPage) return `<span class="active">${p}</span>`;
+      if (p === currentPage) return `<span class="active" aria-current="page">${p}</span>`;
       return `<a href="${searchPageUrl(query, p)}">${p}</a>`;
     })
     .join("\n");
 
-  return `<div class="pagination">
-  ${currentPage > 1 ? `<a href="${searchPageUrl(query, currentPage - 1)}">‹</a>` : ""}
+  return `<nav class="pagination" aria-label="공고 페이지">
+  ${currentPage > 1 ? `<a href="${searchPageUrl(query, currentPage - 1)}" aria-label="이전 페이지">‹</a>` : ""}
   ${items}
-  ${currentPage < totalPages ? `<a href="${searchPageUrl(query, currentPage + 1)}">›</a>` : ""}
-</div>`;
+  ${currentPage < totalPages ? `<a href="${searchPageUrl(query, currentPage + 1)}" aria-label="다음 페이지">›</a>` : ""}
+</nav>`;
 }

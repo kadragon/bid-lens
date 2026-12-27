@@ -120,7 +120,8 @@ describe("search pagination", () => {
     };
 
     const first = await webRouter.request(`/?${new URLSearchParams(filters)}`, {}, testEnv);
-    const next = (await first.text()).match(/<a href="([^"]+)">›<\/a>/)?.[1] ?? "";
+    const next =
+      (await first.text()).match(/<a href="([^"]+)" aria-label="다음 페이지">›<\/a>/)?.[1] ?? "";
     expect(Object.fromEntries(new URL(next, "https://bid-lens.example").searchParams)).toEqual({
       ...filters,
       page: "2",

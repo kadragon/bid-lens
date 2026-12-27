@@ -197,6 +197,19 @@ describe("renderPage search form", () => {
     expect(html).toContain('name="includeClosed" value="1" checked');
   });
 
+  it("names the page directions and exposes the current page", () => {
+    const html = renderPage(
+      { rows: [row({ bid_ntce_no: "a" })], total: 50, page: 2, pageSize: 20 },
+      baseQuery,
+      visitor,
+    );
+
+    expect(html).toContain('<nav class="pagination" aria-label="공고 페이지">');
+    expect(html).toContain('aria-label="이전 페이지">‹</a>');
+    expect(html).toContain('aria-current="page">2</span>');
+    expect(html).toContain('aria-label="다음 페이지">›</a>');
+  });
+
   it("preserves closed filter in pagination only when set", () => {
     const result: SearchResult = {
       rows: [row({ bid_ntce_no: "a" })],
