@@ -63,6 +63,11 @@ describe("formatAmount", () => {
     expect(formatAmount(50000000)).toBe("0.5억원");
   });
 
+  it("rounds budgets up at the exact midpoint in won", () => {
+    expect(formatAmount(114_999_999)).toBe("1.1억원");
+    expect(formatAmount(115_000_000)).toBe("1.2억원");
+  });
+
   it("rounds to one decimal", () => {
     expect(formatAmount(123456789)).toBe("1.2억원");
   });
@@ -109,6 +114,14 @@ describe("renderStatusBadge", () => {
 
   it("renders empty as empty", () => {
     expect(renderStatusBadge("", null, TODAY)).toBe("");
+  });
+
+  it("marks expired notices as closed even without a status", () => {
+    for (const status of ["", null]) {
+      expect(renderStatusBadge(status, "2026-05-28", TODAY)).toContain(
+        '<span class="badge badge-closed">마감</span>',
+      );
+    }
   });
 
   it("renders closed statuses", () => {
