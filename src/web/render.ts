@@ -6,7 +6,8 @@ import { type SearchQuery, searchPageUrl } from "./search-query";
 /** 배정예산(원) → X.X억원 */
 export function formatAmount(amount: number | null): string {
   if (amount === null) return "미정";
-  return `${(amount / 100_000_000).toFixed(1)}억원`;
+  const tenths = Math.round(amount / 10_000_000);
+  return `${(tenths / 10).toFixed(1)}억원`;
 }
 
 /** 다양한 날짜 표기(YYYYMMDD, YYYY-MM-DD, +시간)를 숫자만 추출해 정규화 */
