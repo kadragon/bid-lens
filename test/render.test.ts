@@ -271,6 +271,17 @@ describe("renderPage output escaping", () => {
       visitor,
     );
 
+  it("returns to the affected notice after an industry exclusion", () => {
+    const notice = row({ bid_ntce_no: "A&B", bidprc_psbl_indstryty_nm: "컴퓨터" });
+    const html = renderPage({ rows: [notice], total: 1, page: 1, pageSize: 20 }, baseQuery, {
+      ...visitor,
+      isAdmin: true,
+    });
+
+    expect(html).toContain('action="/admin/rules#bid-A%26B"');
+    expect(html).toContain('id="bid-A&amp;B" tabindex="-1"');
+  });
+
   it("names each admin exclusion button after its industry", () => {
     const notice = row({
       bid_ntce_no: "industries",

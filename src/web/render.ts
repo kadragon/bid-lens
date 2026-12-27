@@ -351,7 +351,8 @@ export function renderPage(result: SearchResult, query: SearchQuery, opts: Rende
   });
 }
 
-function renderIndustryTags(raw: string | null, opts: RenderOpts): string {
+function renderIndustryTags(row: BidRow, opts: RenderOpts): string {
+  const raw = row.bidprc_psbl_indstryty_nm;
   if (!raw) return "";
 
   const segments = classifySegments(raw, opts.filterRules).filter((s) => s.segment);
@@ -371,7 +372,7 @@ function renderIndustryTags(raw: string | null, opts: RenderOpts): string {
 
     let xBtn = "";
     if (opts.isAdmin && !info.excluded) {
-      xBtn = `<form method="POST" action="/admin/rules" class="ind-x-form">
+      xBtn = `<form method="POST" action="/admin/rules#bid-${encodeURIComponent(row.bid_ntce_no)}" class="ind-x-form">
           <input type="hidden" name="rule_type" value="industry_exclude" />
           <input type="hidden" name="pattern" value="${escapeHtml(info.segment)}" />
           <button type="submit" class="ind-x-btn" aria-label="${segHtml} 업종 제외 규칙 추가" title="업종 제외 규칙 추가 (다음 수집부터 적용)">✕</button>
@@ -425,16 +426,17 @@ function renderHistoryBadges(row: BidRow): string {
 }
 
 function renderRow(row: BidRow, opts: RenderOpts, today: string): string {
+  const target = opts.isAdmin ? ` id="bid-${escapeHtml(row.bid_ntce_no)}" tabindex="-1"` : "";
   return `<tr>
   <td>${renderStatusBadge(row.bid_ntce_sttus_nm, row.bid_clse_date, today)}</td>
-  <td class="title-cell">
+  <td class="title-cell"${target}>
     ${
       row.bid_ntce_url
         ? `<a href="${safeUrl(row.bid_ntce_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(row.bid_ntce_nm ?? "-")}</a>`
         : escapeHtml(row.bid_ntce_nm ?? "-")
     }
     ${renderHistoryBadges(row)}
-    ${renderIndustryTags(row.bidprc_psbl_indstryty_nm, opts)}
+    ${renderIndustryTags(row, opts)}
   </td>
   <td>${renderProposalLink(row)}</td>
   <td>${escapeHtml(row.dmnd_instt_nm ?? "-")}</td>
