@@ -111,7 +111,7 @@ function streamCollectEvents(env: Env, dates: string[]): Response {
             fetched: acc.fetched + result.fetched,
             filtered: acc.filtered + result.filtered,
             upserted: acc.upserted + result.upserted,
-            errors: acc.errors + (result.error ? 1 : 0),
+            errors: acc.errors + (result.error !== undefined ? 1 : 0),
           }),
           { fetched: 0, filtered: 0, upserted: 0, errors: 0 },
         );

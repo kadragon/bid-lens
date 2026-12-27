@@ -226,6 +226,13 @@ describe("admin daily collection", () => {
     expect(requests[0]?.apiKey).toBe(apiKey);
   });
 
+  it("counts a failed day even when the error has no message", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error()));
+    const res = await adminRouter.request("/collect", form({ startDate: "2026-05-01" }), testEnv);
+    const events = (await res.text()).trim().split("\n");
+    expect(JSON.parse(events.at(-1) ?? "")).toMatchObject({ type: "complete", errors: 1 });
+  });
+
   it("POST /collect rejects reversed ranges", async () => {
     const res = await adminRouter.request(
       "/collect",
