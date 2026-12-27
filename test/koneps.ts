@@ -25,7 +25,7 @@ export function bid(over: Partial<BidItem> & Pick<BidItem, "bidNtceNo">): BidIte
 }
 
 interface Feed {
-  totalCount: number | null;
+  totalCount: number | string | null;
   /** The `items` value of each page. KONEPS answers an empty page with null or a string. */
   pages: unknown[];
 }

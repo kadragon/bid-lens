@@ -145,13 +145,31 @@ describe("fetchBids paging", () => {
     expect(progress.at(-1)).toEqual({ page: 2, totalPages: 2, fetched: 501, totalCount: 501 });
   });
 
-  it("rejects a missing bid count instead of reporting an empty day", async () => {
-    stubKoneps({
-      "20260501": { bids: { totalCount: null, pages: [[bid({ bidNtceNo: "lost" })]] } },
+  it("follows a new last page when a later count grows from 999 to 1001 as text", async () => {
+    const last = bid({ bidNtceNo: "late" });
+    const feed = {
+      totalCount: "999",
+      pages: [[bid({ bidNtceNo: "a" })], [bid({ bidNtceNo: "b" })], [last]],
+    };
+    stubKoneps({ "20260501": { bids: feed, attachments: onePage() } });
+
+    const result = await fetchBids(config, "202605010000", "202605012359", ({ page }) => {
+      if (page === 1) feed.totalCount = "1001";
     });
 
-    await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toThrow("totalCount");
+    expect(result.at(-1)).toEqual(last);
   });
+
+  it.each([null, "", "unknown", -1, 1.5])(
+    "rejects an invalid bid count %j instead of reporting an empty day",
+    async (totalCount) => {
+      stubKoneps({
+        "20260501": { bids: { totalCount, pages: [[bid({ bidNtceNo: "lost" })]] } },
+      });
+
+      await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toThrow("totalCount");
+    },
+  );
 
   it("stops after the preflight when the day has no bids", async () => {
     const requests = stubKoneps({ "20260501": { bids: onePage() } });

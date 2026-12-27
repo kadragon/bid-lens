@@ -65,9 +65,13 @@ async function fetchPage<TItem = BidItem>(
     );
   }
 
-  if (data.response.body.totalCount == null) {
-    throw new Error("[bid-client] missing totalCount");
+  // Compare page counts numerically even when the feed encodes them as decimal strings.
+  const raw: unknown = data.response.body.totalCount;
+  const count = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+  if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
+    throw new Error("[bid-client] invalid totalCount");
   }
+  data.response.body.totalCount = count;
 
   return data;
 }
