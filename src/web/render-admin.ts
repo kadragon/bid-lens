@@ -29,18 +29,20 @@ const RULE_SECTIONS: Record<RuleType, RuleSection> = {
   },
 };
 
-function renderRule(rule: FilterRuleRow): string {
+function renderRule(rule: FilterRuleRow, section: RuleSection): string {
   const enabled = rule.enabled === 1;
+  const name = escapeHtml(`${section.label} ${rule.pattern}`);
+  const action = enabled ? "비활성화" : "활성화";
   const targetEnabled = enabled ? "0" : "1";
   return `<li class="rule${enabled ? "" : " rule-off"}">
   <span class="rule-pattern">${escapeHtml(rule.pattern)}</span>
   <span class="rule-actions">
     <form method="POST" action="/admin/rules/${rule.id}/toggle">
       <input type="hidden" name="enabled" value="${targetEnabled}" />
-      <button type="submit" class="btn-ghost">${enabled ? "비활성화" : "활성화"}</button>
+      <button type="submit" class="btn-ghost" aria-label="${name} ${action}">${action}</button>
     </form>
     <form method="POST" action="/admin/rules/${rule.id}/delete" onsubmit="return confirm('삭제할까요?')">
-      <button type="submit" class="btn-ghost btn-danger">삭제</button>
+      <button type="submit" class="btn-ghost btn-danger" aria-label="${name} 삭제">삭제</button>
     </form>
   </span>
 </li>`;
@@ -49,7 +51,7 @@ function renderRule(rule: FilterRuleRow): string {
 function renderGroup(type: string, section: RuleSection, rules: FilterRuleRow[]): string {
   const items =
     rules.length > 0
-      ? `<ul class="rules">${rules.map(renderRule).join("\n")}</ul>`
+      ? `<ul class="rules">${rules.map((rule) => renderRule(rule, section)).join("\n")}</ul>`
       : '<p class="empty">규칙 없음 — 이 조건은 비활성</p>';
 
   return `<section class="group">
@@ -58,8 +60,8 @@ function renderGroup(type: string, section: RuleSection, rules: FilterRuleRow[])
   ${items}
   <form method="POST" action="/admin/rules" class="add">
     <input type="hidden" name="rule_type" value="${escapeHtml(type)}" />
-    <input name="pattern" type="text" placeholder="패턴 추가" required />
-    <button type="submit" class="btn-primary">추가</button>
+    <input name="pattern" type="text" placeholder="패턴 추가" aria-label="${escapeHtml(section.label)} 패턴 추가" required />
+    <button type="submit" class="btn-primary" aria-label="${escapeHtml(section.label)} 규칙 추가">추가</button>
   </form>
 </section>`;
 }

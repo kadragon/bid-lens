@@ -83,6 +83,19 @@ describe("admin auth", () => {
     expect(html).not.toMatch(/\.value\s*=(?!=)/);
   });
 
+  it("identifies the section and pattern in rule control names", () => {
+    const html = renderAdminPage([
+      { id: 1, rule_type: "dmnd_include", pattern: 'A"B', enabled: 1, created_at: "" },
+      { id: 2, rule_type: "dmnd_exclude", pattern: 'A"B', enabled: 0, created_at: "" },
+    ]);
+
+    expect(html).toContain('aria-label="수요기관 포함 A&quot;B 비활성화"');
+    expect(html).toContain('aria-label="수요기관 제외 A&quot;B 활성화"');
+    expect(html).toContain('aria-label="수요기관 제외 A&quot;B 삭제"');
+    expect(html).toContain('aria-label="수요기관 포함 패턴 추가"');
+    expect(html).toContain('aria-label="수요기관 제외 규칙 추가"');
+  });
+
   it("shows one section per rule type, in a fixed order", () => {
     const types = [...renderAdminPage([]).matchAll(/name="rule_type" value="([^"]+)"/g)];
 
