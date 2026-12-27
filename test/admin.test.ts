@@ -96,6 +96,18 @@ describe("admin auth", () => {
     expect(html).toContain('aria-label="수요기관 제외 규칙 추가"');
   });
 
+  it("returns rule posts to controls that survive the redirect", () => {
+    const html = renderAdminPage([
+      { id: 42, rule_type: "industry_exclude", pattern: "sample", enabled: 1, created_at: "" },
+    ]);
+
+    expect(html).toContain('action="/admin/rules/42/toggle#toggle-42"');
+    expect(html).toContain('<button id="toggle-42"');
+    expect(html).toContain('action="/admin/rules/42/delete#add-industry_exclude"');
+    expect(html).toContain('action="/admin/rules#add-industry_exclude"');
+    expect(html).toContain('<input id="add-industry_exclude" name="pattern"');
+  });
+
   it("shows one section per rule type, in a fixed order", () => {
     const types = [...renderAdminPage([]).matchAll(/name="rule_type" value="([^"]+)"/g)];
 

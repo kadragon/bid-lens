@@ -34,14 +34,15 @@ function renderRule(rule: FilterRuleRow, section: RuleSection): string {
   const name = escapeHtml(`${section.label} ${rule.pattern}`);
   const action = enabled ? "비활성화" : "활성화";
   const targetEnabled = enabled ? "0" : "1";
+  // The browser carries the action fragment through the redirect back to the list.
   return `<li class="rule${enabled ? "" : " rule-off"}">
   <span class="rule-pattern">${escapeHtml(rule.pattern)}</span>
   <span class="rule-actions">
-    <form method="POST" action="/admin/rules/${rule.id}/toggle">
+    <form method="POST" action="/admin/rules/${rule.id}/toggle#toggle-${rule.id}">
       <input type="hidden" name="enabled" value="${targetEnabled}" />
-      <button type="submit" class="btn-ghost" aria-label="${name} ${action}">${action}</button>
+      <button id="toggle-${rule.id}" type="submit" class="btn-ghost" aria-label="${name} ${action}">${action}</button>
     </form>
-    <form method="POST" action="/admin/rules/${rule.id}/delete" onsubmit="return confirm('삭제할까요?')">
+    <form method="POST" action="/admin/rules/${rule.id}/delete#add-${escapeHtml(rule.rule_type)}" onsubmit="return confirm('삭제할까요?')">
       <button type="submit" class="btn-ghost btn-danger" aria-label="${name} 삭제">삭제</button>
     </form>
   </span>
@@ -58,9 +59,9 @@ function renderGroup(type: string, section: RuleSection, rules: FilterRuleRow[])
   <h2>${escapeHtml(section.label)} <code>${escapeHtml(type)}</code></h2>
   <p class="hint">${escapeHtml(section.hint)}</p>
   ${items}
-  <form method="POST" action="/admin/rules" class="add">
+  <form method="POST" action="/admin/rules#add-${escapeHtml(type)}" class="add">
     <input type="hidden" name="rule_type" value="${escapeHtml(type)}" />
-    <input name="pattern" type="text" placeholder="패턴 추가" aria-label="${escapeHtml(section.label)} 패턴 추가" required />
+    <input id="add-${escapeHtml(type)}" name="pattern" type="text" placeholder="패턴 추가" aria-label="${escapeHtml(section.label)} 패턴 추가" required />
     <button type="submit" class="btn-primary" aria-label="${escapeHtml(section.label)} 규칙 추가">추가</button>
   </form>
 </section>`;
