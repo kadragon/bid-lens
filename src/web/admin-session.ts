@@ -46,6 +46,16 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+function decodeBasicText(raw: string): string {
+  const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    // Older clients sent one byte per character. Prefer UTF-8 whenever it is valid.
+    return raw;
+  }
+}
+
 /**
  * True when a Basic Authorization header names the admin user and matches ADMIN_PASSWORD.
  * Malformed credentials are false, not an error. Always false while the password is unset.
@@ -53,8 +63,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 export async function isAdminLogin(env: Env, authorization: string): Promise<boolean> {
   if (!env.ADMIN_PASSWORD || !authorization.startsWith("Basic ")) return false;
   try {
-    const bytes = Uint8Array.from(atob(authorization.slice(6)), (c) => c.charCodeAt(0));
-    const decoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    const decoded = decodeBasicText(atob(authorization.slice(6)));
     const colon = decoded.indexOf(":");
     if (colon === -1) return false;
     const inputFp = await passwordFingerprint(decoded.slice(colon + 1));

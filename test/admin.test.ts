@@ -45,6 +45,16 @@ afterEach(() => {
 });
 
 describe("admin auth", () => {
+  it("accepts the original single-byte encoding from older clients", async () => {
+    const password = "café:été";
+    const res = await adminRouter.request(
+      "/",
+      { headers: { Authorization: `Basic ${btoa(`admin:${password}`)}` } },
+      { ...testEnv, ADMIN_PASSWORD: password },
+    );
+    expect(res.status).toBe(200);
+  });
+
   it("includes SVG favicon link in head", () => {
     const html = renderAdminPage([]);
 
