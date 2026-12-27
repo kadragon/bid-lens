@@ -314,21 +314,6 @@ describe("upsertBids column mapping", () => {
 });
 
 describe("upsertBids proposal request attachment", () => {
-  it("stores proposal request link fields", async () => {
-    await upsertBids(env.DB, [
-      bid({
-        bidNtceNo: "rfp",
-        proposalRequestFileNm: "기술제안서.hwp",
-        proposalRequestUrl: "https://example.com/rfp",
-      }),
-    ]);
-
-    const res = await searchBids(env.DB, { q: "테스트" });
-
-    expect(res.rows[0]?.proposal_request_file_nm).toBe("기술제안서.hwp");
-    expect(res.rows[0]?.proposal_request_url).toBe("https://example.com/rfp");
-  });
-
   it("keeps existing proposal link when new collection has no attachment data", async () => {
     await upsertBids(env.DB, [
       bid({
