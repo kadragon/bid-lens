@@ -141,8 +141,8 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
       margin-bottom: 6px; background: var(--surface-soft);
     }
     .rule-off .rule-pattern { text-decoration: line-through; }
-    .rule-pattern { font-weight: 500; color: var(--ink); }
-    .rule-actions { display: flex; gap: 6px; }
+    .rule-pattern { overflow-wrap: anywhere; font-weight: 500; color: var(--ink); }
+    .rule-actions { display: flex; flex-wrap: wrap; gap: 6px; }
     .rule-actions form { display: inline; margin: 0; }
     .empty { font-size: 13px; color: var(--muted); margin: 0 0 16px; font-style: italic; }
     .add { display: flex; gap: 8px; }
