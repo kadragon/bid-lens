@@ -76,6 +76,30 @@ describe("fetchBids paging", () => {
   const STANDARD = "/PubDataOpnStdService/getDataSetOpnStdBidPblancInfo";
   const SERVICE = "/BidPublicInfoService/getBidPblancListInfoServc";
   const config = { proxyUrl: "https://proxy.example", apiKey: "test-key" };
+  it("keeps a proposal already read when the newly reported attachment page fails", async () => {
+    const notice = bid({ bidNtceNo: "early" });
+    const proposal = {
+      bidNtceNo: notice.bidNtceNo,
+      bidNtceOrd: notice.bidNtceOrd,
+      ntceSpecFileNm1: "제안요청서.pdf",
+      ntceSpecDocUrl1: "https://example.com/early",
+    };
+    stubKoneps({
+      "20260501": {
+        bids: onePage(notice),
+        attachments: {
+          preflightCount: 500,
+          totalCount: 501,
+          pages: [[proposal], new Response(null, { status: 503 })],
+        },
+      },
+    });
+
+    const [result] = await fetchBids(config, "202605010000", "202605012359");
+
+    expect(result?.proposalRequestUrl).toBe(proposal.ntceSpecDocUrl1);
+    expect(result?.proposalRequestFileNm).toBe(proposal.ntceSpecFileNm1);
+  });
 
   it("reads every page of both feeds and reports progress after each bid page", async () => {
     const requests = stubKoneps({
