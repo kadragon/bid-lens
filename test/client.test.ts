@@ -36,16 +36,24 @@ describe("extractProposalRequestAttachment", () => {
 });
 
 describe("fetchBids attachment merge", () => {
-  it("merges proposal attachment from service notice API", async () => {
+  it("matches proposal attachments to each revision, including the last file slot", async () => {
     const requests = stubKoneps({
       "20260501": {
-        bids: onePage(bid({ bidNtceNo: "bid-1" })),
-        attachments: onePage({
-          bidNtceNo: "bid-1",
-          bidNtceOrd: "00",
-          ntceSpecFileNm3: "기술제안서.hwp",
-          ntceSpecDocUrl3: "https://example.com/rfp",
-        }),
+        bids: onePage(bid({ bidNtceNo: "bid-1" }), bid({ bidNtceNo: "bid-1", bidNtceOrd: "01" })),
+        attachments: onePage(
+          {
+            bidNtceNo: "bid-1",
+            bidNtceOrd: "00",
+            ntceSpecFileNm3: "기술제안서.hwp",
+            ntceSpecDocUrl3: "https://example.com/rfp",
+          },
+          {
+            bidNtceNo: "bid-1",
+            bidNtceOrd: "01",
+            ntceSpecFileNm10: "수정제안서.hwp",
+            ntceSpecDocUrl10: "https://example.com/revised",
+          },
+        ),
       },
     });
 
@@ -57,6 +65,8 @@ describe("fetchBids attachment merge", () => {
 
     expect(result[0]?.proposalRequestFileNm).toBe("기술제안서.hwp");
     expect(result[0]?.proposalRequestUrl).toBe("https://example.com/rfp");
+    expect(result[1]?.proposalRequestFileNm).toBe("수정제안서.hwp");
+    expect(result[1]?.proposalRequestUrl).toBe("https://example.com/revised");
     expect(requests[0]?.url.href).toContain("PubDataOpnStdService");
     expect(requests[2]?.url.href).toContain("BidPublicInfoService");
   });
@@ -145,6 +155,45 @@ describe("fetchBids paging", () => {
     expect(progress.at(-1)).toEqual({ page: 2, totalPages: 2, fetched: 501, totalCount: 501 });
   });
 
+  it("follows a new last page when a later count grows from 999 to 1001 as text", async () => {
+    const last = bid({ bidNtceNo: "late" });
+    const feed = {
+      totalCount: "999",
+      pages: [[bid({ bidNtceNo: "a" })], [bid({ bidNtceNo: "b" })], [last]],
+    };
+    stubKoneps({ "20260501": { bids: feed, attachments: onePage() } });
+
+    const result = await fetchBids(config, "202605010000", "202605012359", ({ page }) => {
+      if (page === 1) feed.totalCount = "1001";
+    });
+
+    expect(result.at(-1)).toEqual(last);
+  });
+
+  it("keeps the known page range when a later response omits its count", async () => {
+    const first = bid({ bidNtceNo: "first" });
+    const last = bid({ bidNtceNo: "last" });
+    const feed = { totalCount: 501 as number | null, pages: [[first], [last]] };
+    stubKoneps({ "20260501": { bids: feed, attachments: onePage() } });
+
+    const result = await fetchBids(config, "202605010000", "202605012359", ({ page }) => {
+      if (page === 0) feed.totalCount = null;
+    });
+
+    expect(result).toEqual([first, last]);
+  });
+
+  it.each([null, "", "unknown", -1, 1.5])(
+    "rejects an invalid bid count %j instead of reporting an empty day",
+    async (totalCount) => {
+      stubKoneps({
+        "20260501": { bids: { totalCount, pages: [[bid({ bidNtceNo: "lost" })]] } },
+      });
+
+      await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toThrow("totalCount");
+    },
+  );
+
   it("stops after the preflight when the day has no bids", async () => {
     const requests = stubKoneps({ "20260501": { bids: onePage() } });
     const progress: unknown[] = [];
@@ -174,6 +223,18 @@ describe("fetchBids paging", () => {
       "Body timed out",
     );
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a KONEPS error even when HTTP succeeds with an empty feed", async () => {
+    stubKoneps({
+      "20260501": {
+        bids: { ...onePage(), header: { resultCode: "03", resultMsg: "Feed unavailable" } },
+      },
+    });
+
+    await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toThrow(
+      "Feed unavailable",
+    );
   });
 
   it("fails on an item list of unknown shape instead of reporting no bids", async () => {

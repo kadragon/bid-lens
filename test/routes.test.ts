@@ -42,6 +42,16 @@ describe("GET /favicon.svg", () => {
 });
 
 describe("GET / bid notice date from/to filter", () => {
+  it("includes notices published on the selected day when from and to are equal", async () => {
+    await upsertBids(env.DB, [
+      bid({ bidNtceNo: "same-day", bidNtceNm: "당일공고ABC", bidNtceDate: "2026-05-25" }),
+    ]);
+
+    const res = await webRouter.request("/?from=2026-05-25&to=2026-05-25", {}, testEnv);
+
+    expect(await res.text()).toContain("당일공고ABC");
+  });
+
   it("shows notices on or after from date", async () => {
     await upsertBids(env.DB, [
       bid({ bidNtceNo: "in", bidNtceNm: "범위내공고ABC", bidNtceDate: "2026-05-27" }),
