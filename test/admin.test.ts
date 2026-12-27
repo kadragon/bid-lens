@@ -206,7 +206,9 @@ describe("admin daily collection", () => {
     };
 
     // Exercise the script served to the browser with a local form and NDJSON response.
-    const script = renderAdminPage([]).split("<script>")[1]?.split("</script>")[0] ?? "";
+    const html = renderAdminPage([]);
+    expect(html).toContain('<span id="collect-status" role="status" aria-atomic="true"></span>');
+    const script = html.split("<script>")[1]?.split("</script>")[0] ?? "";
     const run = new Function("document", "fetch", "HTMLButtonElement", script);
     run(document, async () => response, class {});
     const submit = form.addEventListener.mock.calls[0]?.[1];

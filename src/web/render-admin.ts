@@ -104,7 +104,8 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
       border: 1px solid var(--hairline); border-radius: var(--r-sm);
       padding: 0 12px; height: 38px; font-size: 14px; font-family: inherit; color: var(--ink);
     }
-    .collect-progress[hidden] { display: none; }
+    /* Keep the empty live region mounted before the first message arrives. */
+    .collect-progress:has(#collect-status:empty) { height: 0; border: 0; margin: 0; }
     .collect-progress {
       margin-top: 16px; border: 1px solid var(--hairline); border-radius: var(--r-md);
       background: var(--canvas); overflow: hidden;
@@ -184,10 +185,10 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
         </label>
         <button type="submit" class="btn-primary">수집</button>
       </form>
-      <div class="collect-progress" id="collect-progress" hidden>
+      <div class="collect-progress" id="collect-progress">
         <div class="progress-head">
-          <span id="collect-status">대기</span>
-          <span id="collect-total" class="muted">0/0</span>
+          <span id="collect-status" role="status" aria-atomic="true"></span>
+          <span id="collect-total" class="muted"></span>
         </div>
         <div class="progress-bar"><div class="progress-fill" id="collect-fill"></div></div>
         <ul class="progress-log" id="collect-log"></ul>
@@ -198,12 +199,11 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
   <script>
     (() => {
       const form = document.querySelector("[data-collect-form]");
-      const progress = document.getElementById("collect-progress");
       const status = document.getElementById("collect-status");
       const total = document.getElementById("collect-total");
       const fill = document.getElementById("collect-fill");
       const log = document.getElementById("collect-log");
-      if (!form || !progress || !status || !total || !fill || !log) return;
+      if (!form || !status || !total || !fill || !log) return;
 
       const rows = new Map();
       let totalDays = 0;
@@ -285,7 +285,6 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
         event.preventDefault();
         if (!form.reportValidity()) return;
         const button = form.querySelector("button[type=submit]");
-        progress.hidden = false;
         status.textContent = "연결 중";
         complete = false;
         totalDays = 0;
