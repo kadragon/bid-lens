@@ -374,7 +374,7 @@ function renderIndustryTags(raw: string | null, opts: RenderOpts): string {
       xBtn = `<form method="POST" action="/admin/rules" class="ind-x-form">
           <input type="hidden" name="rule_type" value="industry_exclude" />
           <input type="hidden" name="pattern" value="${escapeHtml(info.segment)}" />
-          <button type="submit" class="ind-x-btn" title="업종 제외 규칙 추가 (다음 수집부터 적용)">✕</button>
+          <button type="submit" class="ind-x-btn" aria-label="${segHtml} 업종 제외 규칙 추가" title="업종 제외 규칙 추가 (다음 수집부터 적용)">✕</button>
         </form>`;
     }
 

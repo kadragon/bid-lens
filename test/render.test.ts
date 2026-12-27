@@ -263,6 +263,23 @@ describe("renderPage output escaping", () => {
       visitor,
     );
 
+  it("names each admin exclusion button after its industry", () => {
+    const notice = row({
+      bid_ntce_no: "industries",
+      bidprc_psbl_indstryty_nm: '소프트웨어 "A&B",컴퓨터',
+    });
+    const html = renderPage({ rows: [notice], total: 1, page: 1, pageSize: 20 }, baseQuery, {
+      ...visitor,
+      isAdmin: true,
+    });
+
+    const buttons = html.match(/<button [^>]*class="ind-x-btn"[^>]*>/g);
+    expect(buttons).toEqual([
+      expect.stringContaining('aria-label="소프트웨어 &quot;A&amp;B&quot; 업종 제외 규칙 추가"'),
+      expect.stringContaining('aria-label="컴퓨터 업종 제외 규칙 추가"'),
+    ]);
+  });
+
   it("escapes the notice date", () => {
     expect(page({ bid_ntce_date: "<2026>" })).toContain('<td class="ntce-date">&lt;2026&gt;</td>');
   });
