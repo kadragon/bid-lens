@@ -127,6 +127,15 @@ describe("searchBids closed-notice soft filter", () => {
 });
 
 describe("searchBids revisions and paging", () => {
+  it("returns a consistent total and page while a collection inserts a notice", async () => {
+    const [result] = await Promise.all([
+      searchBids(env.DB, {}),
+      upsertBids(env.DB, [bid({ bidNtceNo: "new" })]),
+    ]);
+
+    expect(result.rows).toHaveLength(result.total);
+  });
+
   it("counts and pages the latest revision of each matching notice", async () => {
     await upsertBids(env.DB, [
       bid({ bidNtceNo: "a", bidNtceOrd: "00", bidNtceDate: "2026-05-01" }),

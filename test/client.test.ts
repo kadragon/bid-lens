@@ -128,6 +128,23 @@ describe("fetchBids paging", () => {
     ]);
   });
 
+  it("reads a new last page when the bid count grows after preflight", async () => {
+    const first = Array.from({ length: 500 }, (_, i) => bid({ bidNtceNo: String(i) }));
+    const last = bid({ bidNtceNo: "late" });
+    const feed = { totalCount: first.length, pages: [first, [last]] };
+    stubKoneps({ "20260501": { bids: feed, attachments: onePage() } });
+    const progress: unknown[] = [];
+
+    const result = await fetchBids(config, "202605010000", "202605012359", (event) => {
+      progress.push(event);
+      if (event.page === 0) feed.totalCount++;
+    });
+
+    expect(result).toHaveLength(501);
+    expect(result.at(-1)).toEqual(last);
+    expect(progress.at(-1)).toEqual({ page: 2, totalPages: 2, fetched: 501, totalCount: 501 });
+  });
+
   it("stops after the preflight when the day has no bids", async () => {
     const requests = stubKoneps({ "20260501": { bids: onePage() } });
     const progress: unknown[] = [];
@@ -139,6 +156,24 @@ describe("fetchBids paging", () => {
     expect(bids).toEqual([]);
     expect(progress).toEqual([{ page: 0, totalPages: 0, fetched: 0, totalCount: 0 }]);
     expect(requests).toHaveLength(1);
+  });
+
+  it("retries a response body timeout once, then propagates the second timeout", async () => {
+    const timeout = new DOMException("Body timed out", "TimeoutError");
+    const fetch = vi.fn(async () => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.error(timeout);
+        },
+      });
+      return new Response(body);
+    });
+    vi.stubGlobal("fetch", fetch);
+
+    await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toThrow(
+      "Body timed out",
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("fails on an item list of unknown shape instead of reporting no bids", async () => {

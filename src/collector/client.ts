@@ -34,12 +34,16 @@ async function fetchPage<TItem = BidItem>(
   params.set("type", "json");
   const url = `${config.proxyUrl}${path}?${params.toString()}`;
 
-  let res: Response;
+  let text: string;
   try {
-    res = await fetch(url, {
+    const res = await fetch(url, {
       headers: { "x-api-key": config.apiKey },
       signal: AbortSignal.timeout(30_000),
     });
+    if (!res.ok) {
+      throw new Error(`[bid-client] HTTP ${res.status} ${res.statusText}`);
+    }
+    text = await res.text();
   } catch (err) {
     if (retryLeft > 0 && err instanceof Error && err.name === "TimeoutError") {
       console.warn(`[bid-client] timeout, retrying (${retryLeft} left)…`);
@@ -47,12 +51,6 @@ async function fetchPage<TItem = BidItem>(
     }
     throw err;
   }
-
-  if (!res.ok) {
-    throw new Error(`[bid-client] HTTP ${res.status} ${res.statusText}`);
-  }
-
-  const text = await res.text();
 
   // 프록시가 json 요청에도 XML 에러 봉투 반환하는 경우 처리
   if (text.trimStart().startsWith("<")) {
@@ -92,12 +90,17 @@ async function* fetchPages<TItem>(
 ): AsyncGenerator<FeedPage<TItem>> {
   const params = new URLSearchParams(query);
   const preflight = await fetchPage(config, path, params, 1, 1);
-  const totalCount = preflight.response.body.totalCount;
-  const totalPages = Math.ceil(totalCount / MAX_ROWS_PER_PAGE);
+  let totalCount = preflight.response.body.totalCount;
+  let totalPages = Math.ceil(totalCount / MAX_ROWS_PER_PAGE);
   yield { page: 0, totalPages, totalCount, items: [] };
 
   for (let page = 1; page <= totalPages; page++) {
     const data = await fetchPage<TItem>(config, path, params, page, MAX_ROWS_PER_PAGE);
+    // A notice added after preflight can push the last result onto another page.
+    if (data.response.body.totalCount > totalCount) {
+      totalCount = data.response.body.totalCount;
+      totalPages = Math.ceil(totalCount / MAX_ROWS_PER_PAGE);
+    }
     const items = data.response.body.items;
     yield { page, totalPages, totalCount, items: !items || typeof items === "string" ? [] : items };
   }
