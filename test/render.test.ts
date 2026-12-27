@@ -233,16 +233,23 @@ describe("renderPage search form", () => {
     expect(renderPage(result, baseQuery, visitor)).toContain("2.3억원");
   });
 
-  it("renders proposal request link column", () => {
+  it("distinguishes proposal links with the same filename by notice", () => {
     const result: SearchResult = {
       rows: [
         row({
           bid_ntce_no: "rfp",
+          bid_ntce_nm: '플랫폼 "A&B"',
           proposal_request_file_nm: "기술제안서.hwp",
           proposal_request_url: "https://example.com/rfp",
         }),
+        row({
+          bid_ntce_no: "rfp2",
+          bid_ntce_nm: null,
+          proposal_request_file_nm: "기술제안서.hwp",
+          proposal_request_url: "https://example.com/rfp2",
+        }),
       ],
-      total: 1,
+      total: 2,
       page: 1,
       pageSize: 20,
     };
@@ -250,8 +257,9 @@ describe("renderPage search form", () => {
 
     expect(html).toContain("<th>제안</th>");
     expect(html).toContain(
-      '<a class="proposal-link" href="https://example.com/rfp" target="_blank" rel="noopener noreferrer" title="기술제안서.hwp">보기</a>',
+      '<a class="proposal-link" href="https://example.com/rfp" target="_blank" rel="noopener noreferrer" title="기술제안서.hwp" aria-label="제안 첨부파일 보기 — 플랫폼 &quot;A&amp;B&quot; (rfp)">보기</a>',
     );
+    expect(html).toContain('aria-label="제안 첨부파일 보기 — rfp2"');
   });
 });
 

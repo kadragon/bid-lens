@@ -447,7 +447,8 @@ function renderRow(row: BidRow, opts: RenderOpts, today: string): string {
 function renderProposalLink(row: BidRow): string {
   if (!row.proposal_request_url) return "";
   const title = row.proposal_request_file_nm ?? "제안 첨부파일";
-  return `<a class="proposal-link" href="${safeUrl(row.proposal_request_url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(title)}">보기</a>`;
+  const notice = row.bid_ntce_nm ? `${row.bid_ntce_nm} (${row.bid_ntce_no})` : row.bid_ntce_no;
+  return `<a class="proposal-link" href="${safeUrl(row.proposal_request_url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(title)}" aria-label="제안 첨부파일 보기 — ${escapeHtml(notice)}">보기</a>`;
 }
 
 function renderPagination(query: SearchQuery, currentPage: number, totalPages: number): string {
