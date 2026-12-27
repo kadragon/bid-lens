@@ -118,6 +118,7 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
     }
     .progress-bar { height: 6px; background: var(--surface-soft); }
     .progress-fill { width: 0%; height: 100%; background: var(--primary); transition: width 160ms ease; }
+    @media (prefers-reduced-motion: reduce) { .progress-fill { transition: none; } }
     .progress-log {
       list-style: none; margin: 0; padding: 4px 0; max-height: 220px; overflow: auto;
     }
