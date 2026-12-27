@@ -206,6 +206,7 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
       const rows = new Map();
       let totalDays = 0;
       let completedDays = 0;
+      let complete = false;
 
       const setProgress = () => {
         total.textContent = totalDays === 0 ? "0/0" : completedDays + "/" + totalDays;
@@ -261,13 +262,15 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
         }
         if (event.type === "day-error") {
           const row = rowFor(event.date);
-          row.right.textContent = event.error;
+          row.right.textContent = event.error || "수집 실패";
           row.right.className = "error";
           completedDays += 1;
           setProgress();
           return;
         }
+        if (event.type === "fatal") throw new Error(event.error || "수집 실패");
         if (event.type === "complete") {
+          complete = true;
           status.textContent =
             "완료 · 전체 " + event.fetched + " · 필터 " + event.filtered + " · 저장 " + event.upserted;
           if (event.errors > 0) status.textContent += " · 실패 " + event.errors;
@@ -282,6 +285,7 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
         const button = form.querySelector("button[type=submit]");
         progress.hidden = false;
         status.textContent = "연결 중";
+        complete = false;
         totalDays = 0;
         completedDays = 0;
         rows.clear();
@@ -311,6 +315,7 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
             }
           }
           if (buffer.trim()) applyEvent(JSON.parse(buffer));
+          if (!complete) throw new Error("수집이 완료되기 전에 연결이 끊겼습니다.");
         } catch (err) {
           status.textContent = err instanceof Error ? err.message : String(err);
         } finally {

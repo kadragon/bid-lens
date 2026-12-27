@@ -137,6 +137,33 @@ describe("admin auth", () => {
 });
 
 describe("admin daily collection", () => {
+  it.each([
+    [{ type: "fatal", error: "Stopped" }, "Stopped"],
+    [null, "수집이 완료되기 전에 연결이 끊겼습니다."],
+    [{ type: "complete", fetched: 3, filtered: 2, upserted: 1, errors: 0 }, "완료 · 전체 3"],
+  ] as const)("shows the final collection state for %j", async (last, expected) => {
+    const events = [{ type: "start", totalDays: 1 }, last].filter(Boolean);
+    const response = new Response(events.map((event) => `${JSON.stringify(event)}\n`).join(""));
+    const status = { textContent: "" };
+    const form = {
+      reportValidity: () => true,
+      querySelector: () => null,
+      addEventListener: vi.fn(),
+    };
+    const document = {
+      querySelector: () => form,
+      getElementById: (id: string) => (id === "collect-status" ? status : { style: {} }),
+    };
+
+    // Exercise the script served to the browser with a local form and NDJSON response.
+    const script = renderAdminPage([]).match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
+    const run = new Function("document", "fetch", "HTMLButtonElement", script);
+    run(document, async () => response, class {});
+    const submit = form.addEventListener.mock.calls[0]?.[1];
+    await submit({ preventDefault() {} });
+    expect(status.textContent).toContain(expected);
+  });
+
   it("POST /collect-day returns 404 for a signed-in admin", async () => {
     stubKoneps({ "20260501": { bids: onePage(), attachments: onePage() } });
 
