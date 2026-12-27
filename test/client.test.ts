@@ -145,6 +145,14 @@ describe("fetchBids paging", () => {
     expect(progress.at(-1)).toEqual({ page: 2, totalPages: 2, fetched: 501, totalCount: 501 });
   });
 
+  it("rejects a missing bid count instead of reporting an empty day", async () => {
+    stubKoneps({
+      "20260501": { bids: { totalCount: null, pages: [[bid({ bidNtceNo: "lost" })]] } },
+    });
+
+    await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toThrow("totalCount");
+  });
+
   it("stops after the preflight when the day has no bids", async () => {
     const requests = stubKoneps({ "20260501": { bids: onePage() } });
     const progress: unknown[] = [];

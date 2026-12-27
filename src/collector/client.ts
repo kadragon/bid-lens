@@ -65,6 +65,10 @@ async function fetchPage<TItem = BidItem>(
     );
   }
 
+  if (data.response.body.totalCount == null) {
+    throw new Error("[bid-client] missing totalCount");
+  }
+
   return data;
 }
 
