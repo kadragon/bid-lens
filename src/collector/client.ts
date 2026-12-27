@@ -65,15 +65,13 @@ async function fetchPage<TItem = BidItem>(
     );
   }
 
-  // Compare page counts numerically even when the feed encodes them as decimal strings.
-  const raw: unknown = data.response.body.totalCount;
-  const count = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
-  if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
-    throw new Error("[bid-client] invalid totalCount");
-  }
-  data.response.body.totalCount = count;
-
   return data;
+}
+
+// The feed can encode counts as decimal strings. Compare them numerically across pages.
+function parseTotalCount(raw: unknown): number | null {
+  const count = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+  return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : null;
 }
 
 function bidKey(no: string, ord: string): string {
@@ -98,15 +96,17 @@ async function* fetchPages<TItem>(
 ): AsyncGenerator<FeedPage<TItem>> {
   const params = new URLSearchParams(query);
   const preflight = await fetchPage(config, path, params, 1, 1);
-  let totalCount = preflight.response.body.totalCount;
+  let totalCount = parseTotalCount(preflight.response.body.totalCount);
+  if (totalCount === null) throw new Error("[bid-client] invalid totalCount");
   let totalPages = Math.ceil(totalCount / MAX_ROWS_PER_PAGE);
   yield { page: 0, totalPages, totalCount, items: [] };
 
   for (let page = 1; page <= totalPages; page++) {
     const data = await fetchPage<TItem>(config, path, params, page, MAX_ROWS_PER_PAGE);
     // A notice added after preflight can push the last result onto another page.
-    if (data.response.body.totalCount > totalCount) {
-      totalCount = data.response.body.totalCount;
+    const reported = parseTotalCount(data.response.body.totalCount);
+    if (reported !== null && reported > totalCount) {
+      totalCount = reported;
       totalPages = Math.ceil(totalCount / MAX_ROWS_PER_PAGE);
     }
     const items = data.response.body.items;

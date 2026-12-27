@@ -170,6 +170,19 @@ describe("fetchBids paging", () => {
     expect(result.at(-1)).toEqual(last);
   });
 
+  it("keeps the known page range when a later response omits its count", async () => {
+    const first = bid({ bidNtceNo: "first" });
+    const last = bid({ bidNtceNo: "last" });
+    const feed = { totalCount: 501 as number | null, pages: [[first], [last]] };
+    stubKoneps({ "20260501": { bids: feed, attachments: onePage() } });
+
+    const result = await fetchBids(config, "202605010000", "202605012359", ({ page }) => {
+      if (page === 0) feed.totalCount = null;
+    });
+
+    expect(result).toEqual([first, last]);
+  });
+
   it.each([null, "", "unknown", -1, 1.5])(
     "rejects an invalid bid count %j instead of reporting an empty day",
     async (totalCount) => {
