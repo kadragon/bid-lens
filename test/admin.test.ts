@@ -323,6 +323,11 @@ describe("admin rule mutations", () => {
       form({ rule_type: "dmnd_exclude", pattern: "삭제대상" }),
       testEnv,
     );
+    await adminRouter.request(
+      "/rules",
+      form({ rule_type: "dmnd_exclude", pattern: "유지대상" }),
+      testEnv,
+    );
     const before = await getFilterRules(env.DB);
     expect(before.dmndExclude).toContain("삭제대상");
 
@@ -339,6 +344,7 @@ describe("admin rule mutations", () => {
 
     const after = await getFilterRules(env.DB);
     expect(after.dmndExclude).not.toContain("삭제대상");
+    expect(after.dmndExclude).toContain("유지대상");
   });
 
   it("POST /rules/:id/toggle supports off then on", async () => {

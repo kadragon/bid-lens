@@ -124,6 +124,14 @@ describe("renderStatusBadge", () => {
     }
   });
 
+  it("shows a notice as open through its closing date", () => {
+    expect(renderStatusBadge("공고중", TODAY, TODAY)).toContain("badge-open");
+  });
+
+  it("preserves the cancellation label after the closing date", () => {
+    expect(renderStatusBadge("취소", "2026-05-28", TODAY)).toContain("취소");
+  });
+
   it("renders closed statuses", () => {
     for (const status of ["마감", "취소", "종료", "개찰"]) {
       expect(renderStatusBadge(status, null, TODAY)).toContain("badge-closed");
@@ -212,6 +220,17 @@ describe("renderPage search form", () => {
 
     expect(html).toMatch(/<div class="table-wrap">\s*<table>/);
     expect(html).toMatch(/\.table-wrap\s*\{[^}]*overflow-x:\s*auto/);
+  });
+
+  it("shows the assigned budget even when the estimated price differs", () => {
+    const notice = row({
+      bid_ntce_no: "budget",
+      asign_bdgt_amt: 230_000_000,
+      presmpt_prce: 210_000_000,
+    });
+    const result = { rows: [notice], total: 1, page: 1, pageSize: 20 };
+
+    expect(renderPage(result, baseQuery, visitor)).toContain("2.3억원");
   });
 
   it("renders proposal request link column", () => {

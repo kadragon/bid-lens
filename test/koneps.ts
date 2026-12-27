@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { BidItem } from "../src/collector/types";
+import type { BidApiResponseHeader, BidItem } from "../src/collector/types";
 
 /** A notice as KONEPS sends it. It passes the default filter and stays open. */
 export function bid(over: Partial<BidItem> & Pick<BidItem, "bidNtceNo">): BidItem {
@@ -25,6 +25,7 @@ export function bid(over: Partial<BidItem> & Pick<BidItem, "bidNtceNo">): BidIte
 }
 
 interface Feed {
+  header?: BidApiResponseHeader;
   totalCount: number | string | null;
   /** The `items` value of each page. KONEPS answers an empty page with null or a string. */
   pages: unknown[];
@@ -68,7 +69,7 @@ export function stubKoneps(
     const items = preflight ? [] : feed.pages[Number(params.get("pageNo")) - 1];
     return Response.json({
       response: {
-        header: { resultCode: "00", resultMsg: "OK" },
+        header: feed.header ?? { resultCode: "00", resultMsg: "OK" },
         body: { items, numOfRows: 500, pageNo: 1, totalCount: feed.totalCount },
       },
     });

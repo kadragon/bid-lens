@@ -36,16 +36,24 @@ describe("extractProposalRequestAttachment", () => {
 });
 
 describe("fetchBids attachment merge", () => {
-  it("merges proposal attachment from service notice API", async () => {
+  it("matches proposal attachments to each revision, including the last file slot", async () => {
     const requests = stubKoneps({
       "20260501": {
-        bids: onePage(bid({ bidNtceNo: "bid-1" })),
-        attachments: onePage({
-          bidNtceNo: "bid-1",
-          bidNtceOrd: "00",
-          ntceSpecFileNm3: "기술제안서.hwp",
-          ntceSpecDocUrl3: "https://example.com/rfp",
-        }),
+        bids: onePage(bid({ bidNtceNo: "bid-1" }), bid({ bidNtceNo: "bid-1", bidNtceOrd: "01" })),
+        attachments: onePage(
+          {
+            bidNtceNo: "bid-1",
+            bidNtceOrd: "00",
+            ntceSpecFileNm3: "기술제안서.hwp",
+            ntceSpecDocUrl3: "https://example.com/rfp",
+          },
+          {
+            bidNtceNo: "bid-1",
+            bidNtceOrd: "01",
+            ntceSpecFileNm10: "수정제안서.hwp",
+            ntceSpecDocUrl10: "https://example.com/revised",
+          },
+        ),
       },
     });
 
@@ -57,6 +65,8 @@ describe("fetchBids attachment merge", () => {
 
     expect(result[0]?.proposalRequestFileNm).toBe("기술제안서.hwp");
     expect(result[0]?.proposalRequestUrl).toBe("https://example.com/rfp");
+    expect(result[1]?.proposalRequestFileNm).toBe("수정제안서.hwp");
+    expect(result[1]?.proposalRequestUrl).toBe("https://example.com/revised");
     expect(requests[0]?.url.href).toContain("PubDataOpnStdService");
     expect(requests[2]?.url.href).toContain("BidPublicInfoService");
   });
@@ -200,6 +210,18 @@ describe("fetchBids paging", () => {
       "Body timed out",
     );
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a KONEPS error even when HTTP succeeds with an empty feed", async () => {
+    stubKoneps({
+      "20260501": {
+        bids: { ...onePage(), header: { resultCode: "03", resultMsg: "Feed unavailable" } },
+      },
+    });
+
+    await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toThrow(
+      "Feed unavailable",
+    );
   });
 
   it("fails on an item list of unknown shape instead of reporting no bids", async () => {

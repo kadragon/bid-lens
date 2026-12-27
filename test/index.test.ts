@@ -1,6 +1,6 @@
 import { applyD1Migrations, createExecutionContext, env } from "cloudflare:test";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { searchBids } from "../src/db/repo";
+import { addFilterRule, searchBids } from "../src/db/repo";
 import worker from "../src/index";
 import type { Env } from "../src/types";
 import { bid, onePage, stubKoneps } from "./koneps";
@@ -38,11 +38,22 @@ describe("scheduled collection", () => {
       requests.map(({ url, apiKey }) => ({
         origin: url.origin,
         from: url.searchParams.get("bidNtceBgnDt"),
+        to: url.searchParams.get("bidNtceEndDt"),
         key: apiKey,
       })),
     ).toEqual([
-      { origin: "https://proxy.example", from: "202605020000", key: workerEnv.OPEN_DATA_X_API_KEY },
-      { origin: "https://proxy.example", from: "202605010000", key: workerEnv.OPEN_DATA_X_API_KEY },
+      {
+        origin: "https://proxy.example",
+        from: "202605020000",
+        to: "202605022359",
+        key: workerEnv.OPEN_DATA_X_API_KEY,
+      },
+      {
+        origin: "https://proxy.example",
+        from: "202605010000",
+        to: "202605012359",
+        key: workerEnv.OPEN_DATA_X_API_KEY,
+      },
     ]);
   });
 
@@ -55,11 +66,15 @@ describe("scheduled collection", () => {
     ).rejects.toThrow("20260502, 20260501");
   });
 
-  it("ends as failed when one day fails, after saving the other day", async () => {
+  it("reports a failed day after saving only matching bids from the other day", async () => {
     vi.useFakeTimers({ now: new Date("2026-05-03T00:00:00.000Z"), toFake: ["Date"] });
+    await addFilterRule(env.DB, "name_exclude", "점검");
     stubKoneps({
       "20260501": {
-        bids: onePage(bid({ bidNtceNo: "PARTIAL-RUN" })),
+        bids: onePage(
+          bid({ bidNtceNo: "PARTIAL-RUN" }),
+          bid({ bidNtceNo: "exclude", bidNtceNm: "소프트웨어 점검" }),
+        ),
         attachments: onePage(),
       },
     });

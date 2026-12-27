@@ -142,6 +142,8 @@ describe("searchBids revisions and paging", () => {
       bid({ bidNtceNo: "a", bidNtceOrd: "01", bidNtceDate: "2026-05-04" }),
       bid({ bidNtceNo: "b", bidNtceDate: "2026-05-03" }),
       bid({ bidNtceNo: "c", bidNtceDate: "2026-05-02" }),
+      // The tie with b crosses the page boundary. The higher notice number comes first.
+      bid({ bidNtceNo: "ab", bidNtceDate: "2026-05-03" }),
       // Only its superseded revision matches the search word.
       bid({ bidNtceNo: "renamed", bidNtceOrd: "00" }),
       bid({ bidNtceNo: "renamed", bidNtceOrd: "01", bidNtceNm: "다른 사업" }),
@@ -153,11 +155,11 @@ describe("searchBids revisions and paging", () => {
       ["a", "01", "00,01"],
       ["b", "00", "00"],
     ]);
-    expect(first.total).toBe(3);
+    expect(first.total).toBe(4);
 
     const second = await search(2);
-    expect(second.rows.map((r) => r.bid_ntce_no)).toEqual(["c"]);
-    expect(second.total).toBe(3);
+    expect(second.rows.map((r) => r.bid_ntce_no)).toEqual(["ab", "c"]);
+    expect(second.total).toBe(4);
   });
 });
 
