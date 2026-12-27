@@ -158,6 +158,24 @@ describe("fetchBids paging", () => {
     expect(requests).toHaveLength(1);
   });
 
+  it("retries a response body timeout once, then propagates the second timeout", async () => {
+    const timeout = new DOMException("Body timed out", "TimeoutError");
+    const fetch = vi.fn(async () => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.error(timeout);
+        },
+      });
+      return new Response(body);
+    });
+    vi.stubGlobal("fetch", fetch);
+
+    await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toThrow(
+      "Body timed out",
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("fails on an item list of unknown shape instead of reporting no bids", async () => {
     stubKoneps({
       "20260501": { bids: { totalCount: 1, pages: [{ item: { bidNtceNo: "a" } }] } },

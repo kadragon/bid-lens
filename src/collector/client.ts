@@ -34,12 +34,16 @@ async function fetchPage<TItem = BidItem>(
   params.set("type", "json");
   const url = `${config.proxyUrl}${path}?${params.toString()}`;
 
-  let res: Response;
+  let text: string;
   try {
-    res = await fetch(url, {
+    const res = await fetch(url, {
       headers: { "x-api-key": config.apiKey },
       signal: AbortSignal.timeout(30_000),
     });
+    if (!res.ok) {
+      throw new Error(`[bid-client] HTTP ${res.status} ${res.statusText}`);
+    }
+    text = await res.text();
   } catch (err) {
     if (retryLeft > 0 && err instanceof Error && err.name === "TimeoutError") {
       console.warn(`[bid-client] timeout, retrying (${retryLeft} left)…`);
@@ -47,12 +51,6 @@ async function fetchPage<TItem = BidItem>(
     }
     throw err;
   }
-
-  if (!res.ok) {
-    throw new Error(`[bid-client] HTTP ${res.status} ${res.statusText}`);
-  }
-
-  const text = await res.text();
 
   // 프록시가 json 요청에도 XML 에러 봉투 반환하는 경우 처리
   if (text.trimStart().startsWith("<")) {
