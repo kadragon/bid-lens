@@ -102,6 +102,18 @@ describe("admin auth", () => {
     expect(html).toContain('id="collect-progress"');
   });
 
+  it("accepts a UTF-8 password from a browser", async () => {
+    const password = "테스트:비밀번호";
+    const bytes = new TextEncoder().encode(`admin:${password}`);
+    const authorization = `Basic ${btoa(String.fromCharCode(...bytes))}`;
+    const res = await adminRouter.request(
+      "/",
+      { headers: { Authorization: authorization } },
+      { ...testEnv, ADMIN_PASSWORD: password },
+    );
+    expect(res.status).toBe(200);
+  });
+
   it("returns 401 for POST /rules with invalid creds", async () => {
     const res = await adminRouter.request(
       "/rules",

@@ -53,7 +53,8 @@ function timingSafeEqual(a: string, b: string): boolean {
 export async function isAdminLogin(env: Env, authorization: string): Promise<boolean> {
   if (!env.ADMIN_PASSWORD || !authorization.startsWith("Basic ")) return false;
   try {
-    const decoded = atob(authorization.slice(6));
+    const bytes = Uint8Array.from(atob(authorization.slice(6)), (c) => c.charCodeAt(0));
+    const decoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
     const colon = decoded.indexOf(":");
     if (colon === -1) return false;
     const inputFp = await passwordFingerprint(decoded.slice(colon + 1));
