@@ -195,9 +195,14 @@ describe("admin daily collection", () => {
     const events = [{ type: "start", totalDays: 1 }, last].filter(Boolean);
     const response = new Response(events.map((event) => `${JSON.stringify(event)}\n`).join(""));
     const status = { textContent: "" };
+    class Button {
+      disabled = false;
+      ariaDisabled: string | null = null;
+    }
+    const button = new Button();
     const form = {
       reportValidity: () => true,
-      querySelector: () => null,
+      querySelector: () => button,
       addEventListener: vi.fn(),
     };
     const document = {
@@ -210,9 +215,16 @@ describe("admin daily collection", () => {
     expect(html).toContain('<span id="collect-status" role="status" aria-atomic="true"></span>');
     const script = html.split("<script>")[1]?.split("</script>")[0] ?? "";
     const run = new Function("document", "fetch", "HTMLButtonElement", script);
-    run(document, async () => response, class {});
+    const fetch = vi.fn(async () => response);
+    run(document, fetch, Button);
     const submit = form.addEventListener.mock.calls[0]?.[1];
+    const pending = submit({ preventDefault() {} });
+    expect(button.disabled).toBe(false);
+    expect(button.ariaDisabled).toBe("true");
     await submit({ preventDefault() {} });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await pending;
+    expect(button.ariaDisabled).toBe("false");
     expect(status.textContent).toContain(expected);
   });
 

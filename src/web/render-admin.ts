@@ -283,8 +283,9 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
 
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (!form.reportValidity()) return;
         const button = form.querySelector("button[type=submit]");
+        if (button.ariaDisabled === "true" || !form.reportValidity()) return;
+        button.ariaDisabled = "true";
         status.textContent = "연결 중";
         complete = false;
         totalDays = 0;
@@ -292,7 +293,6 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
         rows.clear();
         log.textContent = "";
         setProgress();
-        if (button instanceof HTMLButtonElement) button.disabled = true;
 
         try {
           const response = await fetch(form.action, {
@@ -320,7 +320,7 @@ export function renderAdminPage(rules: FilterRuleRow[]): string {
         } catch (err) {
           status.textContent = err instanceof Error ? err.message : String(err);
         } finally {
-          if (button instanceof HTMLButtonElement) button.disabled = false;
+          button.ariaDisabled = "false";
         }
       });
     })();
