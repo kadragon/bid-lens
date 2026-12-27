@@ -188,8 +188,12 @@ export async function searchBids(db: D1Database, params: SearchParams): Promise<
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-  // Both queries below read `filtered`, so the total always describes the rows that are paged.
-  const filteredCtes = `
+  // Keep the total, clamped page and rows in one snapshot, even during a collection.
+  const pageSql = params.clampPage ? "MIN(?, 1 + MAX(0, COUNT(*) - 1) / CAST(? AS INTEGER))" : "?";
+  bindings.push(requestedPage);
+  if (params.clampPage) bindings.push(pageSize);
+
+  const querySql = `
     WITH ranked AS (
       SELECT *,
              ROW_NUMBER() OVER (PARTITION BY bid_ntce_no ORDER BY bid_ntce_ord DESC) as rn
@@ -200,37 +204,33 @@ export async function searchBids(db: D1Database, params: SearchParams): Promise<
     ),
     filtered AS (
       SELECT * FROM latest_bids ${where}
-    )`.trim();
-
-  const countResult = await db
-    .prepare(`${filteredCtes} SELECT COUNT(*) as total FROM filtered`)
-    .bind(...bindings)
-    .first<{ total: number }>();
-
-  const total = countResult?.total ?? 0;
-  const page = params.clampPage
-    ? Math.min(requestedPage, Math.max(1, Math.ceil(total / pageSize)))
-    : requestedPage;
-  const offset = (page - 1) * pageSize;
-
-  const querySql = `
-    ${filteredCtes},
+    ),
+    totals AS (
+      SELECT COUNT(*) AS total, ${pageSql} AS page FROM filtered
+    ),
     paginated AS (
       SELECT * FROM filtered
       ORDER BY bid_ntce_date DESC, bid_ntce_no DESC
-      LIMIT ? OFFSET ?
+      LIMIT ? OFFSET (SELECT (page - 1) * ? FROM totals)
     )
     SELECT *,
            (SELECT GROUP_CONCAT(b2.bid_ntce_ord, ',') FROM bids b2 WHERE b2.bid_ntce_no = paginated.bid_ntce_no ORDER BY b2.bid_ntce_ord ASC) as history_ords
-    FROM paginated
+    FROM totals LEFT JOIN paginated ON TRUE
+    ORDER BY bid_ntce_date DESC, bid_ntce_no DESC
   `.trim();
 
-  const rows = await db
+  // The LEFT JOIN keeps the metadata even when the requested page has no rows.
+  type PageRow = (BidRow | { bid_ntce_no: null }) & { total: number; page: number };
+  const { results } = await db
     .prepare(querySql)
-    .bind(...bindings, pageSize, offset)
-    .all<BidRow>();
-
-  return { rows: rows.results, total, page, pageSize };
+    .bind(...bindings, pageSize, pageSize)
+    .all<PageRow>();
+  const rows = results.flatMap((result) => {
+    if (result.bid_ntce_no === null) return [];
+    const { total: _total, page: _page, ...row } = result;
+    return [row];
+  });
+  return { rows, total: results[0]?.total ?? 0, page: results[0]?.page ?? 1, pageSize };
 }
 
 export interface FilterRuleRow {
