@@ -208,6 +208,27 @@ describe("fetchBids paging", () => {
     ]);
   });
 
+  it("accepts an empty trailing page when the reduced count is already satisfied", async () => {
+    const first = Array.from({ length: 500 }, (_, i) => bid({ bidNtceNo: String(i) }));
+    stubKoneps({
+      "20260501": {
+        bids: { preflightCount: 501, totalCount: 500, pages: [first, null] },
+        attachments: onePage(),
+      },
+    });
+
+    await expect(fetchBids(config, "202605010000", "202605012359")).resolves.toEqual(first);
+  });
+
+  it("skips attachments when the bid count falls to zero after preflight", async () => {
+    const requests = stubKoneps({
+      "20260501": { bids: { preflightCount: 1, totalCount: 0, pages: [null] } },
+    });
+
+    await expect(fetchBids(config, "202605010000", "202605012359")).resolves.toEqual([]);
+    expect(requests).toHaveLength(2);
+  });
+
   it("reads a new last page when the bid count grows after preflight", async () => {
     const first = Array.from({ length: 500 }, (_, i) => bid({ bidNtceNo: String(i) }));
     const last = bid({ bidNtceNo: "late" });

@@ -111,6 +111,7 @@ async function* fetchPages<TItem>(
   let totalPages = Math.ceil(totalCount / MAX_ROWS_PER_PAGE);
   yield { page: 0, totalPages, totalCount, items: [] };
 
+  let fetched = 0;
   let firstEmptyPage: number | undefined;
   for (let page = 1; page <= totalPages; page++) {
     const data = await fetchPage<TItem>(config, path, params, page, MAX_ROWS_PER_PAGE);
@@ -122,7 +123,9 @@ async function* fetchPages<TItem>(
     }
     const raw = data.response.body.items;
     const items = !raw || typeof raw === "string" ? [] : raw;
-    if (items.length === 0) firstEmptyPage ??= page;
+    // A withdrawal can leave a trailing page empty after all remaining rows were read.
+    if (items.length === 0 && fetched < (reported ?? totalCount)) firstEmptyPage ??= page;
+    fetched += items.length;
     yield { page, totalPages, totalCount, items };
   }
 
@@ -177,7 +180,6 @@ export async function fetchBids(
   onProgress?: (progress: FetchBidsProgress) => void | Promise<void>,
 ): Promise<BidItem[]> {
   const results: BidItem[] = [];
-  let dayTotal = 0;
   const pages = fetchPages<BidItem>(config, "/PubDataOpnStdService/getDataSetOpnStdBidPblancInfo", {
     bidNtceBgnDt: startDt,
     bidNtceEndDt: endDt,
@@ -187,14 +189,13 @@ export async function fetchBids(
   try {
     for await (const { page, totalPages, totalCount, items } of pages) {
       results.push(...items);
-      dayTotal = totalCount;
       await onProgress?.({ page, totalPages, fetched: results.length, totalCount });
     }
   } catch (err) {
     if (results.length === 0) throw err;
     failure = new PartialBidError(results, err);
   }
-  if (dayTotal === 0) return [];
+  if (results.length === 0) return [];
 
   const attachments = new Map<string, ProposalRequestAttachment>();
   try {
