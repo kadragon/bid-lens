@@ -220,6 +220,21 @@ describe("fetchBids paging", () => {
     await expect(fetchBids(config, "202605010000", "202605012359")).resolves.toEqual(first);
   });
 
+  it("reports a gap if bids resume after a page reports a zero count", async () => {
+    const last = bid({ bidNtceNo: "last" });
+    const feed = { preflightCount: 501, totalCount: 0, pages: [null, [last]] };
+    stubKoneps({ "20260501": { bids: feed, attachments: onePage() } });
+
+    const run = fetchBids(config, "202605010000", "202605012359", ({ page }) => {
+      if (page === 1) feed.totalCount = 501;
+    });
+
+    await expect(run).rejects.toMatchObject({
+      message: expect.stringContaining("empty page 1"),
+      items: [last],
+    });
+  });
+
   it("skips attachments when the bid count falls to zero after preflight", async () => {
     const requests = stubKoneps({
       "20260501": { bids: { preflightCount: 1, totalCount: 0, pages: [null] } },

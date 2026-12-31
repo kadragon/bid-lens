@@ -113,6 +113,7 @@ async function* fetchPages<TItem>(
 
   let fetched = 0;
   let firstEmptyPage: number | undefined;
+  let incomplete = false;
   for (let page = 1; page <= totalPages; page++) {
     const data = await fetchPage<TItem>(config, path, params, page, MAX_ROWS_PER_PAGE);
     // A notice added after preflight can push the last result onto another page.
@@ -123,14 +124,17 @@ async function* fetchPages<TItem>(
     }
     const raw = data.response.body.items;
     const items = !raw || typeof raw === "string" ? [] : raw;
-    // A withdrawal can leave a trailing page empty after all remaining rows were read.
-    if (items.length === 0 && fetched < (reported ?? totalCount)) firstEmptyPage ??= page;
+    // A withdrawal can leave empty trailing pages. Later rows prove the gap was real.
+    if (items.length === 0) firstEmptyPage ??= page;
+    if (firstEmptyPage !== undefined && (items.length > 0 || fetched < (reported ?? totalCount))) {
+      incomplete = true;
+    }
     fetched += items.length;
     yield { page, totalPages, totalCount, items };
   }
 
   // Keep later pages even if KONEPS left a gap in the advertised range.
-  if (firstEmptyPage !== undefined) {
+  if (incomplete) {
     throw new Error(
       `[bid-client] empty page ${firstEmptyPage} of ${path} (totalCount=${totalCount})`,
     );
