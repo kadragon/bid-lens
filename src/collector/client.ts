@@ -14,7 +14,7 @@ export interface BidClientConfig {
   apiKey: string;
 }
 
-/** A later page failed, but earlier pages can still be filtered and saved. */
+/** A feed was incomplete, but the available bids can still be filtered and saved. */
 export class PartialBidError extends Error {
   readonly items: BidItem[];
 
@@ -111,6 +111,9 @@ async function* fetchPages<TItem>(
   let totalPages = Math.ceil(totalCount / MAX_ROWS_PER_PAGE);
   yield { page: 0, totalPages, totalCount, items: [] };
 
+  let fetched = 0;
+  let firstEmptyPage: number | undefined;
+  let incomplete = false;
   for (let page = 1; page <= totalPages; page++) {
     const data = await fetchPage<TItem>(config, path, params, page, MAX_ROWS_PER_PAGE);
     // A notice added after preflight can push the last result onto another page.
@@ -119,8 +122,22 @@ async function* fetchPages<TItem>(
       totalCount = reported;
       totalPages = Math.ceil(totalCount / MAX_ROWS_PER_PAGE);
     }
-    const items = data.response.body.items;
-    yield { page, totalPages, totalCount, items: !items || typeof items === "string" ? [] : items };
+    const raw = data.response.body.items;
+    const items = !raw || typeof raw === "string" ? [] : raw;
+    // A withdrawal can leave empty trailing pages. Later rows prove the gap was real.
+    if (items.length === 0) firstEmptyPage ??= page;
+    if (firstEmptyPage !== undefined && (items.length > 0 || fetched < (reported ?? totalCount))) {
+      incomplete = true;
+    }
+    fetched += items.length;
+    yield { page, totalPages, totalCount, items };
+  }
+
+  // Keep later pages even if KONEPS left a gap in the advertised range.
+  if (incomplete) {
+    throw new Error(
+      `[bid-client] empty page ${firstEmptyPage} of ${path} (totalCount=${totalCount})`,
+    );
   }
 }
 
@@ -141,27 +158,20 @@ async function fetchProposalRequestAttachments(
   config: BidClientConfig,
   startDt: string,
   endDt: string,
-): Promise<Map<string, ProposalRequestAttachment>> {
-  const attachments = new Map<string, ProposalRequestAttachment>();
+  attachments: Map<string, ProposalRequestAttachment>,
+): Promise<void> {
   const pages = fetchPages<BidAttachmentItem>(
     config,
     "/BidPublicInfoService/getBidPblancListInfoServc",
     { inqryDiv: "1", inqryBgnDt: startDt, inqryEndDt: endDt },
   );
 
-  try {
-    for await (const { items } of pages) {
-      for (const item of items) {
-        const attachment = extractProposalRequestAttachment(item);
-        if (attachment) attachments.set(bidKey(item.bidNtceNo, item.bidNtceOrd), attachment);
-      }
+  for await (const { items } of pages) {
+    for (const item of items) {
+      const attachment = extractProposalRequestAttachment(item);
+      if (attachment) attachments.set(bidKey(item.bidNtceNo, item.bidNtceOrd), attachment);
     }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn(`[bid-client] proposal attachment feed incomplete: ${message}`);
   }
-
-  return attachments;
 }
 
 /**
@@ -174,7 +184,6 @@ export async function fetchBids(
   onProgress?: (progress: FetchBidsProgress) => void | Promise<void>,
 ): Promise<BidItem[]> {
   const results: BidItem[] = [];
-  let dayTotal = 0;
   const pages = fetchPages<BidItem>(config, "/PubDataOpnStdService/getDataSetOpnStdBidPblancInfo", {
     bidNtceBgnDt: startDt,
     bidNtceEndDt: endDt,
@@ -184,16 +193,20 @@ export async function fetchBids(
   try {
     for await (const { page, totalPages, totalCount, items } of pages) {
       results.push(...items);
-      dayTotal = totalCount;
       await onProgress?.({ page, totalPages, fetched: results.length, totalCount });
     }
   } catch (err) {
     if (results.length === 0) throw err;
     failure = new PartialBidError(results, err);
   }
-  if (dayTotal === 0) return [];
+  if (results.length === 0) return [];
 
-  const attachments = await fetchProposalRequestAttachments(config, startDt, endDt);
+  const attachments = new Map<string, ProposalRequestAttachment>();
+  try {
+    await fetchProposalRequestAttachments(config, startDt, endDt, attachments);
+  } catch (err) {
+    failure ??= new PartialBidError(results, err);
+  }
   for (const item of results) {
     const attachment = attachments.get(bidKey(item.bidNtceNo, item.bidNtceOrd));
     if (!attachment) continue;

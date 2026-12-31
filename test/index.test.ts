@@ -48,6 +48,48 @@ describe("scheduled collection", () => {
     expect(saved.rows.map((row) => row.bid_ntce_no)).toEqual(["kept"]);
   });
 
+  it("fails on an attachment 503 and fills the same notice revision on retry", async () => {
+    vi.useFakeTimers({ now: new Date("2026-05-03T00:00:00.000Z"), toFake: ["Date"] });
+    const notice = { bidNtceNo: "retry", bidNtceOrd: "01" };
+    const bids = onePage(bid(notice));
+    const run = () => worker.scheduled({} as ScheduledEvent, testEnv(), createExecutionContext());
+    const stored = env.DB.prepare(
+      "SELECT bid_ntce_no, bid_ntce_ord, proposal_request_url FROM bids",
+    );
+    const key = { bid_ntce_no: "retry", bid_ntce_ord: "01" };
+    stubKoneps({
+      "20260502": { bids },
+      "20260501": { bids: onePage() },
+    });
+
+    await expect(run()).rejects.toThrow(/실패: 20260502$/);
+    expect((await stored.all()).results).toEqual([{ ...key, proposal_request_url: null }]);
+
+    const url = "https://example.com/retry";
+    stubKoneps({
+      "20260502": {
+        bids,
+        attachments: {
+          totalCount: 501,
+          pages: [
+            [
+              {
+                ...notice,
+                bidNtceOrd: "00",
+                ntceSpecFileNm1: "제안서.hwp",
+                ntceSpecDocUrl1: "https://example.com/old",
+              },
+            ],
+            [{ ...notice, ntceSpecFileNm1: "제안서.hwp", ntceSpecDocUrl1: url }],
+          ],
+        },
+      },
+      "20260501": { bids: onePage() },
+    });
+    await run();
+    expect((await stored.all()).results).toEqual([{ ...key, proposal_request_url: url }]);
+  });
+
   it("asks the configured KONEPS proxy for the previous two days", async () => {
     vi.useFakeTimers({ now: new Date("2026-05-03T00:00:00.000Z"), toFake: ["Date"] });
     const requests = stubKoneps({

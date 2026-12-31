@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extractProposalRequestAttachment, fetchBids } from "../src/collector/client";
+import {
+  extractProposalRequestAttachment,
+  fetchBids,
+  PartialBidError,
+} from "../src/collector/client";
 import { bid, onePage, stubKoneps } from "./koneps";
 
 afterEach(() => {
@@ -76,6 +80,32 @@ describe("fetchBids paging", () => {
   const STANDARD = "/PubDataOpnStdService/getDataSetOpnStdBidPblancInfo";
   const SERVICE = "/BidPublicInfoService/getBidPblancListInfoServc";
   const config = { proxyUrl: "https://proxy.example", apiKey: "test-key" };
+
+  it.each([{ empty: null }, { empty: "" }, { empty: [] }])(
+    "rejects an empty bid page ($empty) with a positive count",
+    async ({ empty }) => {
+      stubKoneps({
+        "20260501": { bids: { totalCount: 1, pages: [empty] }, attachments: onePage() },
+      });
+
+      await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toThrow(
+        "empty page 1",
+      );
+    },
+  );
+
+  it("reports an empty attachment page while keeping the bids", async () => {
+    const notice = bid({ bidNtceNo: "kept" });
+    stubKoneps({
+      "20260501": { bids: onePage(notice), attachments: { totalCount: "1", pages: [null] } },
+    });
+
+    await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toMatchObject({
+      message: expect.stringContaining("empty page 1"),
+      items: [notice],
+    });
+  });
+
   it("keeps a proposal already read when the newly reported attachment page fails", async () => {
     const notice = bid({ bidNtceNo: "early" });
     const proposal = {
@@ -95,18 +125,25 @@ describe("fetchBids paging", () => {
       },
     });
 
-    const [result] = await fetchBids(config, "202605010000", "202605012359");
+    await expect(fetchBids(config, "202605010000", "202605012359")).rejects.toMatchObject({
+      message: expect.stringContaining("HTTP 503"),
+      items: [
+        {
+          ...notice,
+          proposalRequestUrl: proposal.ntceSpecDocUrl1,
+          proposalRequestFileNm: proposal.ntceSpecFileNm1,
+        },
+      ],
+    });
 
     expect(
       requests.some(
         ({ url }) => url.pathname === SERVICE && url.searchParams.get("pageNo") === "2",
       ),
     ).toBe(true);
-    expect(result?.proposalRequestUrl).toBe(proposal.ntceSpecDocUrl1);
-    expect(result?.proposalRequestFileNm).toBe(proposal.ntceSpecFileNm1);
   });
 
-  it("reads every page of both feeds and reports progress after each bid page", async () => {
+  it("reads every page and reports partial results and progress across empty pages", async () => {
     const requests = stubKoneps({
       "20260501": {
         bids: {
@@ -135,19 +172,23 @@ describe("fetchBids paging", () => {
     });
     const progress: unknown[] = [];
 
-    const bids = await fetchBids(config, "202605010000", "202605012359", (event) => {
+    const run = fetchBids(config, "202605010000", "202605012359", (event) => {
       progress.push(event);
     });
 
-    expect(bids).toEqual([
-      { bidNtceNo: "a", bidNtceOrd: "00" },
-      {
-        bidNtceNo: "b",
-        bidNtceOrd: "01",
-        proposalRequestFileNm: "제안요청서.hwp",
-        proposalRequestUrl: "https://example.com/b",
-      },
-    ]);
+    await expect(run).rejects.toBeInstanceOf(PartialBidError);
+    await expect(run).rejects.toMatchObject({
+      message: expect.stringContaining("empty page 2"),
+      items: [
+        { bidNtceNo: "a", bidNtceOrd: "00" },
+        {
+          bidNtceNo: "b",
+          bidNtceOrd: "01",
+          proposalRequestFileNm: "제안요청서.hwp",
+          proposalRequestUrl: "https://example.com/b",
+        },
+      ],
+    });
     expect(progress).toEqual([
       { page: 0, totalPages: 3, fetched: 0, totalCount: 1001 },
       { page: 1, totalPages: 3, fetched: 1, totalCount: 1001 },
@@ -165,6 +206,42 @@ describe("fetchBids paging", () => {
       `${service}&numOfRows=500&pageNo=1&type=json`,
       `${service}&numOfRows=500&pageNo=2&type=json`,
     ]);
+  });
+
+  it("accepts an empty trailing page when the reduced count is already satisfied", async () => {
+    const first = Array.from({ length: 500 }, (_, i) => bid({ bidNtceNo: String(i) }));
+    stubKoneps({
+      "20260501": {
+        bids: { preflightCount: 501, totalCount: 500, pages: [first, null] },
+        attachments: onePage(),
+      },
+    });
+
+    await expect(fetchBids(config, "202605010000", "202605012359")).resolves.toEqual(first);
+  });
+
+  it("reports a gap if bids resume after a page reports a zero count", async () => {
+    const last = bid({ bidNtceNo: "last" });
+    const feed = { preflightCount: 501, totalCount: 0, pages: [null, [last]] };
+    stubKoneps({ "20260501": { bids: feed, attachments: onePage() } });
+
+    const run = fetchBids(config, "202605010000", "202605012359", ({ page }) => {
+      if (page === 1) feed.totalCount = 501;
+    });
+
+    await expect(run).rejects.toMatchObject({
+      message: expect.stringContaining("empty page 1"),
+      items: [last],
+    });
+  });
+
+  it("skips attachments when the bid count falls to zero after preflight", async () => {
+    const requests = stubKoneps({
+      "20260501": { bids: { preflightCount: 1, totalCount: 0, pages: [null] } },
+    });
+
+    await expect(fetchBids(config, "202605010000", "202605012359")).resolves.toEqual([]);
+    expect(requests).toHaveLength(2);
   });
 
   it("reads a new last page when the bid count grows after preflight", async () => {
@@ -277,8 +354,11 @@ describe("fetchBids paging", () => {
   it("keeps the bids when the attachment feed fails", async () => {
     stubKoneps({ "20260501": { bids: onePage({ bidNtceNo: "a", bidNtceOrd: "00" }) } });
 
-    expect(await fetchBids(config, "202605010000", "202605012359")).toEqual([
-      { bidNtceNo: "a", bidNtceOrd: "00" },
-    ]);
+    const run = fetchBids(config, "202605010000", "202605012359");
+    await expect(run).rejects.toBeInstanceOf(PartialBidError);
+    await expect(run).rejects.toMatchObject({
+      message: expect.stringContaining("HTTP 503"),
+      items: [{ bidNtceNo: "a", bidNtceOrd: "00" }],
+    });
   });
 });
