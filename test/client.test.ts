@@ -84,7 +84,7 @@ describe("fetchBids paging", () => {
       ntceSpecFileNm1: "제안요청서.pdf",
       ntceSpecDocUrl1: "https://example.com/early",
     };
-    stubKoneps({
+    const requests = stubKoneps({
       "20260501": {
         bids: onePage(notice),
         attachments: {
@@ -97,6 +97,11 @@ describe("fetchBids paging", () => {
 
     const [result] = await fetchBids(config, "202605010000", "202605012359");
 
+    expect(
+      requests.some(
+        ({ url }) => url.pathname === SERVICE && url.searchParams.get("pageNo") === "2",
+      ),
+    ).toBe(true);
     expect(result?.proposalRequestUrl).toBe(proposal.ntceSpecDocUrl1);
     expect(result?.proposalRequestFileNm).toBe(proposal.ntceSpecFileNm1);
   });

@@ -80,6 +80,7 @@ describe("searchBids closed-notice soft filter", () => {
       ...CLOSED_STATUS_KEYWORDS.map((kw, i) =>
         bid({ bidNtceNo: `closed-${i}`, bidNtceSttusNm: `입찰${kw}`, bidClseDate: "2026-12-31" }),
       ),
+      bid({ bidNtceNo: "embedded", bidNtceSttusNm: "입찰마감완료", bidClseDate: "2026-12-31" }),
       bid({ bidNtceNo: "nostatus", bidClseDate: "2026-12-31" }),
       bid({ bidNtceNo: "open", bidClseDate: "2026-12-31" }),
     ]);
